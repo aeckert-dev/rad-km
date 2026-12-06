@@ -434,16 +434,21 @@ dialog {
   overflow: auto;
 }
 dialog::backdrop { background: rgba(0,0,0,.45); }
-/* Fenster von unten („Heute später los“): unten angedockt, über der Home-Zone */
+/* Fenster von unten („Abfahrt heute ändern“): unten angedockt, über der Home-Zone */
 dialog.unten {
   margin: auto auto 0; width: 100%; max-width: 560px; border-radius: 16px 16px 0 0;
   max-height: calc(100% - env(safe-area-inset-top) - 24px);
 }
 dialog.unten .fensterinhalt { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-.schnellwahl { display: flex; gap: 6px; margin-top: 10px; }
-.schnellwahl button { flex: 1 1 0; min-height: 44px; padding: 6px 2px; }
-.schnellwahl button.aktiv { background: var(--akzent); color: var(--akzent-text); font-weight: 600; }
-.sp-vorschau { margin-top: 10px; min-height: 44px; }
+/* „Abfahrt heute ändern“ (ab 5i): groß die gewählte Abfahrt, darunter die Abweichung; vier Tasten */
+.abfahrt-anzeige { margin: 12px 0 4px; text-align: center; }
+.abfahrt-zeit { font-size: 40px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.abfahrt-diff { color: var(--text2); font-weight: 500; min-height: 1.4em; }
+.abfahrt-tasten { display: flex; gap: 6px; margin-top: 10px; }
+.abfahrt-tasten button { flex: 1 1 0; min-height: 44px; padding: 6px 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.abfahrt-gruende .feldhinweis { margin-top: 6px; }
+.abfahrt-plan { margin-top: 10px; }
+.ab-vorschau { margin-top: 10px; min-height: 44px; }
 dialog .fensterinhalt { padding: 18px 16px 16px; }
 dialog h2 { margin-top: 0; }
 

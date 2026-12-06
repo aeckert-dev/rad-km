@@ -22,7 +22,7 @@ function fehlendeFahrtage(h = heute(), minuten = h === heute() ? minutenJetzt() 
   const fahrtage = new Set(daten.einstellungen.fahrtage);
   const wochen = new Set(daten.eintraege.filter(e => e.typ === "woche").map(e => montagDerWoche(e.datum)));
   const es = daten.einstellungen;
-  // Ab 5e: Ist heute eine Abfahrt verschoben („Heute später los“), erscheint der
+  // Ab 5e: Ist heute eine Abfahrt verschoben („Abfahrt heute ändern“), erscheint der
   // Hinweis für heute frühestens nach dem Ende der verschobenen Fahrt
   const ende = verschobenesEndeMin(h);
   const ab = Math.max(minutenAus(es.hinweisHeuteAb), ende ?? 0);
@@ -210,7 +210,7 @@ async function wetterNachtragen(jetzt = Date.now()) {
   const n = liste.length;
   const zeitraum = (von, bis) => von === bis ? datumText(von) : datumText(von) + "–" + datumText(bis);
   // Datum je Eintrag jetzt merken: wird ein Eintrag während des Abrufs geändert, bleibt er, wie er ist
-  // … und ab 5e das gespeicherte Zeitfenster jeder Fahrt (z. B. nach „Heute später los“); vor 5e gelten die Einstellungen
+  // … und ab 5e das gespeicherte Zeitfenster jeder Fahrt (z. B. nach „Abfahrt heute ändern“); vor 5e gelten die Einstellungen
   const plan = rueckblickAbschnitte(liste).map(ab => ({ von: ab.von, bis: ab.bis, eintraege: ab.eintraege.map(e => ({ id: e.id, datum: e.datum, zeiten: gespeicherteZeiten(e) })) }));
   if (!await frage("Für " + (n === 1 ? "1 Fahrtag" : n + " Fahrtage") + " zur Arbeit (" + zeitraum(liste[0].datum, liste[n - 1].datum) + ") " +
     "das Wetter aus dem Rückblick holen?<br><br>Dazu gehen die gerundeten Koordinaten von Wohn- und Arbeitsort" + (orte.length > 2 ? " und der Wegpunkte" : "") + " an Open-Meteo. " +

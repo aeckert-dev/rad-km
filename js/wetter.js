@@ -847,8 +847,8 @@ function streckeWetter(w = daten.einstellungen.wetter) {
   const v = passend(wetter.vorhersage), wa = passend(wetter.warnungen);
   return { orte, orteDaten: v && n0 ? v.orte.slice(0, n0) : null, warnungen: wa && n0 ? warnungenZusammen({ orte: wa.orte.slice(0, n0) }, orte) : [] };
 }
-// Vorschau „Heute später los“: Zeitfenster und Ampel der Fahrt "art" am Tag "datum" mit der Abfahrt "neu"
-function spaeterVorschau(art, neu, datum, jetzt = Date.now()) {
+// Vorschau „Abfahrt heute ändern“: Zeitfenster und Ampel der Fahrt "art" am Tag "datum" mit der Abfahrt "neu"
+function abfahrtVorschau(art, neu, datum, jetzt = Date.now()) {
   const w = daten.einstellungen.wetter, abw = Object.assign({}, abweichungFuer(jetzt, w), { datum, [art]: neu });
   const zf = fahrtZeitfenster(art, datum, w, abw), s = streckeWetter(w);
   return { zf, bewertung: s.orteDaten ? fahrtBewerten(s.orteDaten, s.warnungen, zf.vonMs, zf.bisMs, w.ampel) : null };
@@ -869,7 +869,7 @@ function arbeitswegOrte(w = daten.einstellungen.wetter) { return streckenOrte(w)
 // ("berechnet", ms).
 // Ab 5e mit dem tatsächlichen Zeitfenster: "zeiten" je Fahrt (z. B. das bei einem
 // Eintrag gespeicherte), sonst die Einstellungen mit der verschobenen Abfahrt von
-// heute („Heute später los“, gilt nur, wenn "datum" heute ist).
+// heute („Abfahrt heute ändern“, gilt nur, wenn "datum" heute ist).
 function fahrtenWetter(orteDaten, datum, quelle, stand, berechnet = Date.now(), zeiten = null) {
   const w = daten.einstellungen.wetter;
   const r1 = x => Math.round(x * 10) / 10;

@@ -287,7 +287,7 @@ const BEISPIEL = JSON.stringify({
     //    Standort des iPhones wird für das Wetter nie abgefragt, auch nicht mit
     //    einer Datei aus 5d mit „Wetter außerhalb der Fahrten: aktueller Standort“
     //    und ohne Fahrtag heute. Ohne Netz aus dem Zwischenspeicher. Die
-    //    verschobene Abfahrt („Heute später los“) übersteht „Neu laden“. Die
+    //    verschobene Abfahrt („Abfahrt heute ändern“) übersteht „Neu laden“. Die
     //    Daten der App bleiben unverändert.
     wetterNetz = true;
     wetterAbrufe.length = 0;

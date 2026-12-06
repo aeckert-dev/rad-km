@@ -1,18 +1,19 @@
-// Rad-km · Fahrtag: nächster Fahrtag (B13), Auswahl im Reiter Wetter (B14) und „Heute später los“ (verschobene Abfahrt)
+// Rad-km · Fahrtag: nächster Fahrtag (B13), Auswahl im Reiter Wetter (B14) und „Abfahrt heute ändern“ (verschobene Abfahrt)
 "use strict";
 
 // Open-Meteo liefert die Vorhersage für 8 Tage (forecast_days): heute bis heute + 7
 const VORHERSAGE_TAGE = 8;
 // „Heute“ bleibt im Reiter Wetter Voreinstellung bis 2 Stunden nach dem Ende der Rückfahrt
 const HEUTE_VORGABE_MIN = 120;
-// Schnellwahl „Heute später los“: Minuten nach der geplanten Abfahrt
-const SPAETER_MINUTEN = [30, 60, 90, 120];
+// Tasten „Abfahrt heute ändern“ (ab 5i, B21): um so viele Minuten verschiebt ein
+// Druck die gewählte Abfahrt (die Schritte addieren sich)
+const ABFAHRT_SCHRITTE = [-60, -15, 15, 60];
 const FAHRTARTEN = ["hinfahrt", "rueckfahrt"];
 const FAHRT_NAME = { hinfahrt: "Hinfahrt", rueckfahrt: "Rückfahrt" };
 // Letzte Minute des Tages: eine Fahrt muss vor Mitternacht enden
 const TAG_ENDE_MIN = 24 * 60 - 1;
 
-// ---------- Verschobene Abfahrt („Heute später los“) ----------
+// ---------- Verschobene Abfahrt („Abfahrt heute ändern“, bis 5h „Heute später los“) ----------
 
 // Nur auf dem Gerät (Hilfsspeicher, nicht in den Daten und nicht in der Sicherung):
 // { datum, hinfahrt: "HH:MM" | null, rueckfahrt: "HH:MM" | null }. Sie gilt nur am
@@ -75,12 +76,37 @@ function abweichungPruefen(art, neu, datum, w = daten.einstellungen.wetter, abw 
   }
   return null;
 }
+// Wie abweichungPruefen, aber für eine Abfahrt in Minuten nach Mitternacht (ab 5i,
+// für die Tasten): Abfahrten vor 00:00 oder nach 23:59 sind keine Uhrzeit des Tages.
+function abfahrtMinutenPruefen(art, abMin, datum, w = daten.einstellungen.wetter, abw = null) {
+  if (abMin < 0) return "Die Fahrt kann frühestens um 00:00 beginnen.";
+  if (abMin > TAG_ENDE_MIN) return "Die Fahrt muss vor Mitternacht enden.";
+  return abweichungPruefen(art, uhrzeitAus(abMin), datum, w, abw);
+}
+// Abweichung vom Plan in Minuten als Text: "+1 h 15 min", "−30 min", "wie geplant";
+// "vorlesen": für VoiceOver in Worten ("1 Stunde 15 Minuten später als geplant")
+function abweichungText(min, vorlesen = false) {
+  if (min === 0) return "wie geplant";
+  const b = Math.abs(min), h = Math.floor(b / 60), m = b % 60;
+  if (vorlesen) {
+    const teile = [];
+    if (h) teile.push(h + (h === 1 ? " Stunde" : " Stunden"));
+    if (m) teile.push(m + (m === 1 ? " Minute" : " Minuten"));
+    return teile.join(" ") + (min > 0 ? " später" : " früher") + " als geplant";
+  }
+  return (min > 0 ? "+" : "−") + [h ? h + " h" : "", m ? m + " min" : ""].filter(Boolean).join(" ");
+}
 // Die heute gültige Abweichung: nur Fahrten, deren verschobene Abfahrt zu den
-// aktuellen Einstellungen passt (sonst gilt die Planung)
+// aktuellen Einstellungen passt (sonst gilt die Planung). Ab 5i zuerst beide
+// gespeicherten Abfahrten zusammen (Rückfahrt 18:00 und Hinfahrt 16:30 passen
+// zueinander, die Hinfahrt aber nicht zur geplanten Rückfahrt 16:00); passt das
+// nicht, wie bisher nacheinander (die Hinfahrt gegen die geplante Rückfahrt).
 function abweichungFuer(jetzt, w = daten.einstellungen.wetter) {
   const a = abweichungLesen(isoAusDate(new Date(jetzt)));
   const erg = { datum: a.datum, hinfahrt: null, rueckfahrt: null };
-  FAHRTARTEN.forEach(art => { if (a[art] && !abweichungPruefen(art, a[art], a.datum, w, erg)) erg[art] = a[art]; });
+  const verschoben = FAHRTARTEN.filter(art => a[art]);
+  if (verschoben.every(art => !abweichungPruefen(art, a[art], a.datum, w, a))) verschoben.forEach(art => { erg[art] = a[art]; });
+  else FAHRTARTEN.forEach(art => { if (a[art] && !abweichungPruefen(art, a[art], a.datum, w, erg)) erg[art] = a[art]; });
   return erg;
 }
 

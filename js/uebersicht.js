@@ -289,7 +289,7 @@ function eintragWetterHtml(e) {
     const rueckmeldung = !f.kleidung ? ""
       : rueckmeldungAn() ? '<div class="klein">Wie war die Kleidung?</div>' + rueckmeldungKnoepfe(e, art, f, true)
       : rueckmeldungText(f);
-    // Ab 5e: Zeitfenster und tatsächliche Abfahrt („Abfahrt 18:30 statt 16:00“ nach „Heute später los“)
+    // Ab 5e: Zeitfenster und tatsächliche Abfahrt („Abfahrt 18:30 statt 16:00“ nach „Abfahrt heute ändern“)
     const zeit = f.von ? ' <span class="klein">' + f.von + '–' + f.bis + (f.geplanteAbfahrt ? ' · Abfahrt ' + f.abfahrt + ' statt ' + f.geplanteAbfahrt : '') + '</span>' : "";
     return '<div class="eintrag-wetter"><div><strong>' + name + '</strong>' + zeit + ' ' + ampelHtml(f.ampel) + FARBWORT[f.ampel] + '</div>' +
       // Ab 5f wie in der Karte: „im Stehen …“ (bis 5f „gefühlt“) in der Zeile „beim Fahren“, dann ohne Klammer (B15)
