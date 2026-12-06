@@ -813,7 +813,7 @@ function eintragWetterPruefen(ew, wo, fehler) {
         zaehlt: pr("zaehlt", v => typeof v === "boolean", "true oder false"), wind: pr("wind", ab0, "eine Zahl ≥ 0 (km/h)"), richtung,
         luftstrom: pr("luftstrom", ab0, "eine Zahl ≥ 0 (km/h)"), beimFahren: pr("beimFahren", istEndlich, "eine Zahl (°C)") };
     });
-    // Ab Version 12: Zeitfenster der Fahrt, tatsächliche Abfahrt und bei „Heute später los“ die geplante (fehlend = null)
+    // Ab Version 12: Zeitfenster der Fahrt, tatsächliche Abfahrt und bei „Abfahrt heute ändern“ (bis 5h „Heute später los“) die geplante (fehlend = null)
     const von = opt("von", istUhrzeit, "eine Uhrzeit im Format HH:MM"), bis = opt("bis", istUhrzeit, "eine Uhrzeit im Format HH:MM");
     if ((von === null) !== (bis === null)) fehler(wn + ": von und bis gibt es nur zusammen (beide null vor 5e).");
     if (von !== null && !(von < bis)) fehler(wn + ": „von“ muss vor „bis“ liegen.");

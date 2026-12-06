@@ -279,30 +279,50 @@ function eintragAnsicht(id, hinweis) {
     '<button type="button" class="primaer" data-action="eintrag-aendern" data-id="' + e.id + '">Ändern</button></div>'
   );
 }
-// Gespeichertes Wetter eines Eintrags mit Rückmeldung zur Kleidung je Fahrt (ab 5f mit Bereichen und Kommentar)
+// Gespeichertes Wetter eines Eintrags mit Rückmeldung zur Kleidung je Fahrt (ab 5f
+// mit Bereichen und Kommentar). Ab 5i (N6) sieht jede Fahrt aus wie die Fahrt-Karte
+// im Reiter Wetter, aus denselben Bausteinen und nur aus den gespeicherten Werten
+// (ohne Zeitleiste, beste Abfahrt und Warnungen, die nicht gespeichert sind).
 function eintragWetterHtml(e) {
   const w = e.wetter;
   if (!w) return mitWetter(e) ? '<p class="klein">Noch kein Wetter gespeichert. In der Statistik lässt es sich mit „Wetter nachtragen …“ holen.</p>' : "";
-  const fahrt = (name, art) => {
-    const f = w[art];
-    if (!f) return '<div class="eintrag-wetter"><strong>' + name + '</strong> <span class="klein">ohne Wetter</span></div>';
-    const rueckmeldung = !f.kleidung ? ""
-      : rueckmeldungAn() ? '<div class="klein">Wie war die Kleidung?</div>' + rueckmeldungKnoepfe(e, art, f, true)
-      : rueckmeldungText(f);
-    // Ab 5e: Zeitfenster und tatsächliche Abfahrt („Abfahrt 18:30 statt 16:00“ nach „Heute später los“)
-    const zeit = f.von ? ' <span class="klein">' + f.von + '–' + f.bis + (f.geplanteAbfahrt ? ' · Abfahrt ' + f.abfahrt + ' statt ' + f.geplanteAbfahrt : '') + '</span>' : "";
-    return '<div class="eintrag-wetter"><div><strong>' + name + '</strong>' + zeit + ' ' + ampelHtml(f.ampel) + FARBWORT[f.ampel] + '</div>' +
-      // Ab 5f wie in der Karte: „im Stehen …“ (bis 5f „gefühlt“) in der Zeile „beim Fahren“, dann ohne Klammer (B15)
-      '<div class="klein">' + gradText(f.temperatur) + (f.beimFahren === null ? ' (im Stehen ' + gradText(f.gefuehlt) + ')' : '') + ' · Regen ' +
-      (f.regenWahrscheinlichkeit === null ? "" : f.regenWahrscheinlichkeit + ' %, ') + zahl1.format(f.niederschlag) + ' mm · Wind ' + kmhText(f.wind) + ' · Böen ' + kmhText(f.boeen) + '</div>' +
-      (f.beimFahren === null ? "" : '<div class="klein">im Stehen ' + gradText(f.gefuehlt) + ' · beim Fahren ' + gradText(f.beimFahren) + (windLageGespeichert(f) ? " (" + windLageGespeichert(f) + ")" : "") +
-        (f.geschwindigkeit ? " bei " + zahl1.format(f.geschwindigkeit) + " km/h" : "") + ' · Stufe nach ' + (f.grundlage === "fahrt" ? "„beim Fahren“" : "„im Stehen“") +
-        (f.empfohlenAm ? "" : " (vor 5d)") + '</div>') +
-      (f.kleidung ? '<div>👕 ' + esc(fahrtKleidungText(f)) + '</div>' : "") + rueckmeldung + '</div>';
-  };
-  return '<h3 style="margin-top:16px">Wetter</h3>' + fahrt("Hinfahrt", "hin") + fahrt("Rückfahrt", "rueck") +
+  return '<h3 style="margin-top:16px">Wetter</h3>' + eintragFahrtHtml(e, "hin") + eintragFahrtHtml(e, "rueck") +
     '<p class="klein">' + (w.quelle === "rueckblick" ? "Aus dem Rückblick" : "Aus der Vorhersage") + ' (Open-Meteo), Stand ' + esc(zeitpunktText(w.stand) || "–") +
     '. Die Ampel berücksichtigt hier nur die Wetterwerte, keine amtlichen Warnungen.</p>';
+}
+// Kleidung einer gespeicherten Fahrt von vor 5d (empfohlenAm null), bei der alles in
+// einem Feld steht (bis 5c gab es nur einen Text je Stufe), oder ohne Empfehlung
+function kleidungInEinemFeld(f) {
+  if (!f.empfehlung || !empfehlungText(f.empfehlung)) return true;
+  return !f.empfohlenAm && BEREICH_SCHLUESSEL.filter(b => f.empfehlung[b]).every(b => b === "oberkoerper");
+}
+// Eine gespeicherte Fahrt wie die Fahrt-Karte: Kopf mit Zeitfenster und ggf.
+// „⏰ Abfahrt 17:15 statt 16:00“, Ampel (die Begründung nur, wenn sie aus den
+// gespeicherten Werten zur gespeicherten Farbe führt), Werte, Kleidung mit „im
+// Stehen · beim Fahren“ und je Körperbereich (vor 5d in einer Zeile), Wind mit
+// Pfeilen je Teilstrecke und die Rückmeldung zur Kleidung
+function eintragFahrtHtml(e, art) {
+  const f = e.wetter[art], rueck = art === "rueck", name = rueck ? "Rückfahrt" : "Hinfahrt";
+  if (!f) return '<div class="eintrag-wetter"><strong>' + name + '</strong> <span class="klein">ohne Wetter</span></div>';
+  let html = '<div class="karte eintrag-fahrt"><h3>' + name + (f.von ? ' <span class="klein">' + f.von + '–' + f.bis + '</span>' : "") + '</h3>';
+  // Ab 5e: tatsächliche Abfahrt nach „Abfahrt heute ändern“ (bis 5h „Heute später los“)
+  if (f.geplanteAbfahrt) html += '<div class="verschoben">⏰ Abfahrt ' + f.abfahrt + ' statt ' + f.geplanteAbfahrt + '</div>';
+  const a = ampelGespeichert(f);
+  html += '<div class="ampelzeile">' + (a.passt ? ampelText(a) : ampelHtml(f.ampel) + '<strong>' + FARBWORT[f.ampel] + '</strong>') + '</div>' +
+    '<div class="klein">' + werteText(f, false) + '</div>';
+  // Kleidung: „im Stehen … · beim Fahren …“ wie in der Karte, fett die Grundlage der Stufe
+  const g = istEndlich(f.beimFahren) ? { beimFahren: f.beimFahren, ohneRichtung: false, lage: windLageGespeichert(f) } : null;
+  html += '<div style="margin-top:6px">👕 Kleidung</div><div class="klein">' + gefuehltZeileHtml({ beimFahren: g, grundlage: f.grundlage }, f.gefuehlt, f.geschwindigkeit) + '</div>';
+  if (f.kleidung) {
+    // Vor 5d stand alles in einem Feld (Oberkörper): eine Zeile wie bisher. Sonst je
+    // Bereich; „wegen Regen angepasst“ je Bereich ist nicht gespeichert, nur ob ein Regenzusatz galt
+    if (kleidungInEinemFeld(f)) html += '<div>' + esc(fahrtKleidungText(f)) + '</div>';
+    else html += kleidungBereicheHtml({ bereiche: f.empfehlung, regenBereiche: [] }) + (f.regenkleidung ? '<div class="klein">☔ + Regenzeug</div>' : "");
+  }
+  const wind = windGespeichert(f, rueck);
+  if (wind) html += windHtml(wind);
+  if (f.kleidung) html += rueckmeldungAn() ? '<div class="klein" style="margin-top:6px">Wie war die Kleidung?</div>' + rueckmeldungKnoepfe(e, art, f, true) : rueckmeldungText(f);
+  return html + '</div>';
 }
 
 // Zustand des gerade geöffneten Eintrags-Formulars

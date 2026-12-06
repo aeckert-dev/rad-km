@@ -1946,7 +1946,7 @@ async function start() {
     seite = ohneTags(ablageR.innerHTML);
     wahr("Reiter Wetter: Tag, Fahrten mit Ampel und Begründung, Werte, Kleidung, Wind, Abfahrt",
       ["Morgen, Di 27.10.", "Hinfahrt 06:00–07:00 grün: trocken", "Rückfahrt 16:00–17:00 rot: Gewitter ab 16:45",
-        "10 °C · Regen 0 %, 0 mm 🌅 Sonnenaufgang 07:24 · Fahrt im Dunkeln 👕 Kleidung im Stehen 9 °C · beim Fahren 7 °C (kaum Wind) Kopf leichte Mütze Hände Unterziehhandschuhe Oberkörper 2 T-Shirts, warmer Pullover Beine Hose Füße Socken",
+        "10 °C · Regen 0 %, 0 mm 🌅 Sonnenaufgang 07:24 · Fahrt im Dunkeln 👕 Kleidung im Stehen 9 °C · beim Fahren 7 °C (kaum Wind) , Stufe nach im Stehen Kopf leichte Mütze Hände Unterziehhandschuhe Oberkörper 2 T-Shirts, warmer Pullover Beine Hose Füße Socken",
         "🧭 Wind 5 km/h aus Süd (schwach), Böen bis 15 km/h Musterdorf → Beispielstadt",
         "🕒 Abfahrt 15:45 statt 16:00: trocken, Gewitter erst ab 16:45"].every(t => seite.includes(t)), seite);
     gleich("Zeitleiste: acht Viertelstunden 15:30–17:30, drei rot, die beste Fahrt (15:45–16:45) markiert",
@@ -1997,7 +1997,7 @@ async function start() {
     // Rückfragen: Antwort über frageAntwort, die Texte landen in "fragen"
     w.frage = async text => { fragen.push(ohneTags(text)); return frageAntwort; };
     // tests/offline-update-test.js hängt für den Update-Test "-neu" an die App-Version an
-    gleich("App-Version 5h, Datenversion 14 (Release 5h)", [w.eval("APP_VERSION").replace(/-neu$/, ""), w.eval("DATEN_VERSION")], ["5h", 14]);
+    gleich("App-Version 5i, Datenversion 14 (Release 5i)", [w.eval("APP_VERSION").replace(/-neu$/, ""), w.eval("DATEN_VERSION")], ["5i", 14]);
 
     // -------------------------------------------------------------
     // 35. Umwandlung Version 4 → 7
@@ -2102,7 +2102,7 @@ async function start() {
       w5d.document.getElementById("inhalt").textContent);
     w5d.eintragAnsicht("e-tag1");
     const detail5 = w5d.document.getElementById("fensterinhalt").textContent;
-    wahr("Detailansicht eines umgewandelten Eintrags: die damals empfohlene Kleidung", detail5.includes("👕 Jacke, leichter Pullover, dünne Handschuhe, kleiner Schal + Regenjacke, Regenhose"), detail5);
+    wahr("Detailansicht eines umgewandelten Eintrags: die damals empfohlene Kleidung (vor 5d in einem Feld: eine Zeile)", detail5.includes("beim Fahren –Jacke, leichter Pullover, dünne Handschuhe, kleiner Schal + Regenjacke, Regenhose"), detail5);
     w5d.fensterSchliessen();
     w5d.frameElement.remove();
     const v5Kleidung = f => { const d = kopie(v5d); f(d.einstellungen.wetter.kleidung); return w.datenEinlesen(JSON.stringify(d)).einstellungen.wetter.kleidung; };
@@ -2483,11 +2483,11 @@ async function start() {
     w.eintragAnsicht("r4");
     detail = ohneTags(fensterInhaltHtml());
     wahr("Detailansicht: Wetter je Fahrt mit Ampel, Werten, Kleidung, „Wie war die Kleidung?“ und Quelle",
-      ["Wetter Hinfahrt grün", "5 °C (im Stehen 3 °C) · Regen 10 %, 0 mm · Wind 8 km/h · Böen 20 km/h",
-        "👕 mittlere Mütze · Schal · Übergangshandschuhe · T-Shirt, leichter Pullover, warmer Pullover · Hose · Socken", "Wie war die Kleidung? ✓ Alles passte Kopf – Hals – Hände – Oberkörper – Beine – Füße – Tippen wechselt: ✓ passte · ❄︎ zu kalt · ☀︎ zu warm · grau = keine Angabe Gesamt: noch keine Angabe Kommentar (optional)",
+      ["Wetter Hinfahrt grün: trocken", "5 °C · Regen 10 %, 0 mm 👕 Kleidung im Stehen 3 °C · beim Fahren –",
+        "mittlere Mütze · Schal · Übergangshandschuhe · T-Shirt, leichter Pullover, warmer Pullover · Hose · Socken 🧭 Wind 8 km/h (schwach), Böen bis 20 km/h", "Wie war die Kleidung? ✓ Alles passte Kopf – Hals – Hände – Oberkörper – Beine – Füße – Tippen wechselt: ✓ passte · ❄︎ zu kalt · ☀︎ zu warm · grau = keine Angabe Gesamt: noch keine Angabe Kommentar (optional)",
         "Aus der Vorhersage (Open-Meteo), Stand", "Die Ampel berücksichtigt hier nur die Wetterwerte, keine amtlichen Warnungen."].every(t => detail.includes(t)), detail);
     w.eintragAnsicht("r1");
-    wahr("Detailansicht: die tatsächlich empfohlene Kleidung (Zwiebelprinzip)", ohneTags(fensterInhaltHtml()).includes("👕 leichte Mütze · Übergangshandschuhe · T-Shirt, warmer Pullover, Regenjacke · Hose · Socken"),
+    wahr("Detailansicht: die tatsächlich empfohlene Kleidung (Zwiebelprinzip)", ohneTags(fensterInhaltHtml()).includes("Kopf leichte Mütze Hände Übergangshandschuhe Oberkörper T-Shirt, warmer Pullover, Regenjacke Beine Hose Füße Socken ☔ + Regenzeug"),
       ohneTags(fensterInhaltHtml()));
     w.eintragAnsicht("r4");
     const kopfD = () => w.document.querySelector('#fensterinhalt [data-action="rueckmeldung-feld"][data-fahrt="hin"][data-bereich="kopf"]');
@@ -2531,7 +2531,7 @@ async function start() {
     const detailAus2 = ohneTags(fensterInhaltHtml());
     gleich("Aus: keine Karte „Wie war die Kleidung?“, keine Knöpfe in der Detailansicht; gegebene Rückmeldung als Text; Rückmeldungen und Auswertung bleiben",
       [offen(zeit(D, "17:30")), karte.includes("Wie war die Kleidung?"), detailAus.includes("Wie war die Kleidung?"), !!w.document.querySelector('#fensterinhalt [data-action^="rueckmeldung"]'),
-        detailAus2.includes("Rückmeldung: passte"), detailAus.includes("👕 leichte Mütze"), kopie(w.eval("daten.eintraege")), w.auswertungText(w.rueckmeldungenAuswerten().stufe5),
+        detailAus2.includes("Rückmeldung: passte"), detailAus.includes("Kopf leichte Mütze"), kopie(w.eval("daten.eintraege")), w.auswertungText(w.rueckmeldungenAuswerten().stufe5),
         w.kleidungKurztext(kleidungJetzt())],
       [[], false, false, false, true, true, rmVorher, "1× passte", "8 Stufen nach „im Stehen“ · Regenzusatz ab 40 % / 60 % · Rückmeldung aus · Standard"]);
     w.fensterSchliessen();
@@ -5222,8 +5222,8 @@ async function start() {
     gleich("… Import → Export → Import verlustfrei", kopie(w.datenEinlesen(w.exportInhalt())).eintraege.find(e => e.datum === "2026-11-09").wetter, e71.wetter);
     w.eintragAnsicht(e71.id);
     const detail71 = ohneTags(fensterInhaltHtml());
-    wahr("Detailansicht: „beim Fahren … (Gegenwind) bei 17 km/h · Stufe nach „beim Fahren““", detail71.includes("beim Fahren " + w.gradText(e71.wetter.hin.beimFahren) +
-      " (Gegenwind) bei 17 km/h · Stufe nach „beim Fahren“") && detail71.includes("(Rückenwind) bei 17 km/h"), detail71);
+    wahr("Detailansicht: „beim Fahren … (Gegenwind) bei 17 km/h“, für VoiceOver „Stufe nach beim Fahren“ (ab 5i wie die Karte)", detail71.includes("beim Fahren " + w.gradText(e71.wetter.hin.beimFahren) +
+      " (Gegenwind) bei 17 km/h , Stufe nach beim Fahren") && detail71.includes("(Rückenwind) bei 17 km/h , Stufe nach beim Fahren"), detail71);
     w.fensterSchliessen();
     // „Wetter nachtragen“ mit dem Rückblick: Rückblick-Wetter von vor 5d bekommt nur die neuen Werte
     setze7({ fahrrad: F("2026-01-01", 0), vorlagen: [{ id: "v-arbeit", name: "Arbeit", km: 34, arbeitsweg: true }], einstellungen: { fahrtage: [1, 2, 5], wetter: mitFahrt() }, eintraege: [
@@ -5250,7 +5250,8 @@ async function start() {
         new Date(NB).toISOString(), "fahrt"]);
     gleich("Danach nichts mehr nachzutragen", w.rueckblickKandidaten("2026-11-12").map(e => e.id), []);
     w.eintragAnsicht("n1");
-    wahr("Detailansicht eines nachgetragenen Eintrags von vor 5d: „… · Stufe nach „im Stehen“ (vor 5d)“", ohneTags(fensterInhaltHtml()).includes("· Stufe nach „im Stehen“ (vor 5d)"), ohneTags(fensterInhaltHtml()));
+    wahr("Detailansicht eines nachgetragenen Eintrags von vor 5d: „im Stehen“ fett, für VoiceOver „Stufe nach im Stehen“ (ab 5i wie die Karte)",
+      ohneTags(fensterInhaltHtml()).includes("(Gegenwind) bei 17 km/h , Stufe nach im Stehen") && fensterInhaltHtml().includes("<strong>im Stehen 3 °C</strong>"), ohneTags(fensterInhaltHtml()));
     w.fensterSchliessen();
 
     // -------------------------------------------------------------
@@ -5591,9 +5592,9 @@ async function start() {
     wetterLeeren();
 
     // -------------------------------------------------------------
-    // 75. „Heute später los …“ (B14.2, Release 5e)
+    // 75. Verschobene Abfahrt (B14.2, Release 5e; ab 5i „Abfahrt heute ändern …“, B21)
     // -------------------------------------------------------------
-    abschnitt("75. „Heute später los …“ (B14.2): Fenster von unten, Schnellwahl ab der geplanten Abfahrt, Vorschau, Grenzen, neues Zeitfenster überall, nur auf dem Gerät");
+    abschnitt("75. Verschobene Abfahrt (B14.2, ab 5i „Abfahrt heute ändern …“, B21): Fenster von unten, Tasten, Vorschau, Grenzen, neues Zeitfenster überall, nur auf dem Gerät");
     const ABW = "radkm-test-heute-abfahrt";
     localStorage.removeItem(ABW);
     w.eval("wetterWahl = null");
@@ -5606,47 +5607,40 @@ async function start() {
     const einst75 = kopie(w.eval("daten.einstellungen"));
     const karteVon = (jetzt, art) => { const d = w.document.createElement("div"); d.innerHTML = w.bildWetter(jetzt);
       return [...d.querySelectorAll(".karte")].find(k => ohneTags(k.innerHTML).startsWith(art)); };
-    gleich("Karte der Rückfahrt von heute: Knopf „Heute später los …“; ein künftiger Fahrtag hat keinen",
-      [ohneTags(karteVon(T75, "Rückfahrt").querySelector('[data-action="spaeter-los"]').innerHTML),
-        !!karteVon(zeit("2026-10-28", "10:00"), "Rückfahrt").querySelector('[data-action="spaeter-los"]')], ["Heute später los …", false]);
-    w.spaeterFormular("rueckfahrt", T75);
-    const sp = () => feld("sp-abfahrt").value, aktivTasten = () => [...w.document.querySelectorAll('#fensterinhalt [data-action="spaeter-plus"].aktiv')].map(b => b.textContent);
-    const vorschau = () => ohneTags(feld("sp-vorschau").innerHTML);
-    const tippeSp = min => w.document.querySelector('#fensterinhalt [data-action="spaeter-plus"][data-min="' + min + '"]').click();
-    gleich("Fenster von unten: Feld „Abfahrt“ 16:00, Schnellwahl +30 min, +1 h, +1,5 h, +2 h, keine hervorgehoben, Vorschau wie geplant (gelb)",
-      [w.document.getElementById("fenster").classList.contains("unten"), feld("sp-abfahrt").type, sp(),
-        [...w.document.querySelectorAll('#fensterinhalt [data-action="spaeter-plus"]')].map(b => b.textContent), aktivTasten(), vorschau()],
-      [true, "time", "16:00", ["+30 min", "+1 h", "+1,5 h", "+2 h"], [], "Vorschau Rückfahrt 16:00–17:00 (wie geplant) gelb: 70 % Regen"]);
-    tippeSp(60);
-    const nachEins = [sp(), aktivTasten()];
-    tippeSp(60);
-    const nachZwei = [sp(), aktivTasten()];
-    tippeSp(120); const nach120 = sp();
-    tippeSp(30); const nach30 = sp();
-    tippeSp(90);
-    gleich("Schnellwahl rechnet immer ab der geplanten Abfahrt 16:00 und addiert nicht auf; die gewählte Taste ist hervorgehoben, ein erneuter Tipp ändert nichts",
-      [nachEins, nachZwei, nach120, nach30, sp(), aktivTasten(), vorschau()],
-      [["17:00", ["+1 h"]], ["17:00", ["+1 h"]], "18:00", "16:30", "17:30", ["+1,5 h"], "Vorschau Rückfahrt 17:30–18:30 grün: trocken"]);
-    const setzeSp = v => { feld("sp-abfahrt").value = v; feld("sp-abfahrt").dispatchEvent(new w.Event("change", { bubbles: true })); };
-    setzeSp("18:30");
-    gleich("Uhrzeit von Hand 18:30: keine Taste hervorgehoben, Vorschau 18:30–19:30 (die Dauer bleibt)", [aktivTasten(), vorschau()], [[], "Vorschau Rückfahrt 18:30–19:30 grün: trocken"]);
-    setzeSp("23:30");
+    gleich("Karte der Rückfahrt von heute: Knopf „Abfahrt heute ändern …“ (ab 5i); ein künftiger Fahrtag hat keinen",
+      [ohneTags(karteVon(T75, "Rückfahrt").querySelector('[data-action="abfahrt-aendern"]').innerHTML),
+        !!karteVon(zeit("2026-10-28", "10:00"), "Rückfahrt").querySelector('[data-action="abfahrt-aendern"]')], ["Abfahrt heute ändern …", false]);
+    w.abfahrtFormular("rueckfahrt", T75);
+    // Ab 5i (B21): Abfahrt nur noch über die vier Tasten; stelleAb() tippt sie bis zur Zielzeit
+    const anzeige = () => [feld("ab-anzeige").querySelector(".abfahrt-zeit").textContent, feld("ab-anzeige").querySelector(".abfahrt-diff").textContent];
+    const vorschau = () => ohneTags(feld("ab-vorschau").innerHTML);
+    const taste = min => w.document.querySelector('#fensterinhalt [data-action="abfahrt-schritt"][data-min="' + min + '"]');
+    const tippeAb = min => taste(min).click();
+    const stelleAb = ziel => { for (let i = 0; i < 200; i++) { const d = w.minutenAus(ziel) - w.eval("formAbfahrt.abMin"); if (!d) return;
+      tippeAb(Math.abs(d) >= 60 ? Math.sign(d) * 60 : Math.sign(d) * 15); } };
+    const gruende = () => ohneTags(feld("ab-gruende").innerHTML);
+    gleich("Fenster von unten: „Rückfahrt: Abfahrt heute“, 16:00 wie geplant, Tasten −1 h, −15 min, +15 min, +1 h, Vorschau wie geplant (gelb)",
+      [w.document.getElementById("fenster").classList.contains("unten"), ohneTags(w.document.querySelector("#fensterinhalt h2").innerHTML), anzeige(),
+        [...w.document.querySelectorAll('#fensterinhalt [data-action="abfahrt-schritt"]')].map(b => b.textContent), vorschau()],
+      [true, "Rückfahrt: Abfahrt heute", ["16:00", "wie geplant"], ["−1 h", "−15 min", "+15 min", "+1 h"], "Vorschau Rückfahrt 16:00–17:00 gelb: 70 % Regen"]);
+    stelleAb("18:30");
+    gleich("Abfahrt 18:30 über die Tasten: Vorschau 18:30–19:30 (die Dauer bleibt)", [anzeige(), vorschau()], [["18:30", "+2 h 30 min"], "Vorschau Rückfahrt 18:30–19:30 grün: trocken"]);
+    stelleAb("22:45");
     alerts.length = 0;
-    await w.spaeterUebernehmen();
-    gleich("Grenze: Die Fahrt muss vor Mitternacht enden; „Übernehmen“ lehnt ab, nichts gespeichert",
-      [vorschau(), alerts.length, localStorage.getItem(ABW), w.document.getElementById("fenster").open], ["Die Fahrt muss vor Mitternacht enden; späteste Abfahrt 22:59.", 1, null, true]);
-    setzeSp("22:59");
-    gleich("… 22:59 geht (Ende 23:59)", vorschau(), "Vorschau Rückfahrt 22:59–23:59 grün: trocken");
+    gleich("Grenze: Die Fahrt muss vor Mitternacht enden; ab 22:45 sind +15 min und +1 h ausgegraut, mit Grund",
+      [anzeige()[0], taste(15).disabled, taste(60).disabled, taste(-15).disabled, gruende(), taste(15).getAttribute("aria-describedby")],
+      ["22:45", true, true, false, "Später geht nicht: Die Fahrt muss vor Mitternacht enden; späteste Abfahrt 22:59.", "ab-grund-spaeter"]);
     w.document.querySelector('#fensterinhalt [data-action="fenster-zu"]').click();
     gleich("„Abbrechen“: nichts gespeichert", [localStorage.getItem(ABW), w.document.getElementById("fenster").open], [null, false]);
-    w.spaeterFormular("hinfahrt", zeit(D, "05:00"));
-    setzeSp("16:30");
-    gleich("Grenze: Die Hinfahrt muss vor der Rückfahrt enden", vorschau(), "Die Hinfahrt muss vor der Rückfahrt (ab 16:00) enden.");
+    w.abfahrtFormular("hinfahrt", zeit(D, "05:00"));
+    stelleAb("15:00");
+    gleich("Grenze: Die Hinfahrt muss vor der Rückfahrt enden (15:00–16:00 geht, +15 min nicht)",
+      [anzeige()[0], taste(15).disabled, gruende()], ["15:00", true, "Später geht nicht: Die Hinfahrt muss vor der Rückfahrt (ab 16:00) enden."]);
     w.fensterSchliessen();
     // Übernehmen: nur auf dem Gerät, die Einstellungen und Daten bleiben
-    w.spaeterFormular("rueckfahrt", T75);
-    setzeSp("18:30");
-    await w.spaeterUebernehmen();
+    w.abfahrtFormular("rueckfahrt", T75);
+    stelleAb("18:30");
+    await w.abfahrtUebernehmen();
     gleich("„Übernehmen“ 18:30: nur im Hilfsspeicher radkm-heute-abfahrt; Daten und Einstellungen unverändert; Meldung",
       [JSON.parse(localStorage.getItem(ABW)), localStorage.getItem(TEST_SCHLUESSEL) === daten75, kopie(w.eval("daten.einstellungen")), toast()[0], w.exportInhalt().includes("18:30")],
       [{ datum: D, hinfahrt: null, rueckfahrt: "18:30" }, true, einst75, "Rückfahrt heute ab 18:30 statt 16:00", false]);
@@ -5657,11 +5651,12 @@ async function start() {
         r75.abfahrt && r75.abfahrt.ueblich.minuten],
       ["18:30", "19:30", "grün: trocken", true, true, "🌇 Sonnenuntergang 16:49 · Fahrt im Dunkeln", "18:00", 18 * 60 + 30]);
     seite = ohneTags(karteVon(T75, "Rückfahrt").innerHTML);
-    wahr("Karte: unter dem Titel „⏰ Abfahrt heute 18:30 statt 16:00 · zurücksetzen“, unten „Andere Zeit …“",
+    wahr("Karte: unter dem Titel „⏰ Abfahrt heute 18:30 statt 16:00 · zurücksetzen“, unten wieder „Abfahrt heute ändern …“",
       seite.startsWith("Rückfahrt 18:30–19:30 ⏰ Abfahrt heute 18:30 statt 16:00 · zurücksetzen grün: trocken") &&
-      seite.endsWith("Andere Zeit …") && !seite.includes("Heute später los"), seite);
-    w.spaeterFormular("rueckfahrt", T75);
-    gleich("„Andere Zeit …“: das Fenster beginnt mit 18:30, Schnellwahl weiter ab 16:00", [sp(), (tippeSp(30), sp())], ["18:30", "16:30"]);
+      seite.endsWith("Abfahrt heute ändern …") && !seite.includes("später los") && !seite.includes("Andere Zeit"), seite);
+    w.abfahrtFormular("rueckfahrt", T75);
+    gleich("Erneut geöffnet: das Fenster beginnt mit 18:30 (+2 h 30 min), die Tasten rechnen von dort weiter", [anzeige(), (tippeAb(15), anzeige())],
+      [["18:30", "+2 h 30 min"], ["18:45", "+2 h 45 min"]]);
     w.fensterSchliessen();
     // Das verschobene Ende gilt überall, wo das Ende der Fahrt zählt
     const tag75 = u => w.wetterAnsicht(zeit(D, u));
@@ -5711,34 +5706,34 @@ async function start() {
     let antwort75 = false;
     w.frage = async text => { fragen75.push(ohneTags(text)); return antwort75; };
     const vorFrage75 = localStorage.getItem(TEST_SCHLUESSEL);
-    w.spaeterFormular("rueckfahrt", T75);
-    setzeSp("17:00");
-    await w.spaeterUebernehmen();
+    w.abfahrtFormular("rueckfahrt", T75);
+    stelleAb("17:00");
+    await w.abfahrtUebernehmen();
     gleich("Andere Zeit 17:00 bei gespeichertem Eintrag: Rückfrage; „Nein“ lässt den Eintrag, wie er ist",
       [fragen75, localStorage.getItem(TEST_SCHLUESSEL) === vorFrage75, JSON.parse(localStorage.getItem(ABW)).rueckfahrt],
-      [["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (17:00–18:00) neu berechnen? Deine Rückmeldung zur Kleidung bleibt."],
+      [["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (17:00–18:00) neu berechnen? Die Kleidungsempfehlung wird für die neue Zeit neu berechnet. Deine Rückmeldung bleibt."],
         true, "17:00"]);
     antwort75 = true;
-    w.spaeterFormular("rueckfahrt", T75);
-    setzeSp("18:00");
-    await w.spaeterUebernehmen();
+    w.abfahrtFormular("rueckfahrt", T75);
+    stelleAb("18:00");
+    await w.abfahrtUebernehmen();
     const re75 = () => w.eval("eintragAm('" + D + "').wetter");
     gleich("„Neu berechnen“: Rückfahrt 18:00–19:00 neu, Rückmeldung „zu kalt“ mit Bereichen und Kommentar (ab 5f) bleibt, Hinfahrt unverändert; mit „Rückgängig“",
       [zeitVon(re75().rueck), re75().rueck.rueckmeldung, re75().rueck.rueckmeldungBereiche, re75().rueck.rueckmeldungKommentar, zeitVon(re75().hin), toast()],
       [["18:00", "19:00", "18:00", "16:00"], "zu-kalt", ["haende"], "Handschuhe vergessen", ["06:00", "07:00", "06:00", null], ["Gespeichertes Wetter der Rückfahrt neu berechnet", true]]);
     // zurücksetzen: zurück zur Planung, wieder mit Rückfrage
     fragen75.length = 0;
-    await w.spaeterZuruecksetzen("rueckfahrt", T75);
-    gleich("„zurücksetzen“: Planung 16:00–17:00, Hilfsspeicher leer, Knopf wieder „Heute später los …“, Rückfrage für den Eintrag",
-      [localStorage.getItem(ABW), w.wetterAnsicht(T75).naechsterTag.fahrten[1].fahrt.von, !!karteVon(T75, "Rückfahrt").querySelector('[data-action="spaeter-los"]'),
-        ohneTags(karteVon(T75, "Rückfahrt").querySelector('[data-action="spaeter-los"]').innerHTML), fragen75.length, zeitVon(re75().rueck), re75().rueck.rueckmeldung, re75().rueck.rueckmeldungBereiche],
-      [null, "16:00", true, "Heute später los …", 1, ["16:00", "17:00", "16:00", null], "zu-kalt", ["haende"]]);
+    await w.abfahrtZuruecksetzen("rueckfahrt", T75);
+    gleich("„zurücksetzen“: Planung 16:00–17:00, Hilfsspeicher leer, Knopf „Abfahrt heute ändern …“, Rückfrage für den Eintrag",
+      [localStorage.getItem(ABW), w.wetterAnsicht(T75).naechsterTag.fahrten[1].fahrt.von, !!karteVon(T75, "Rückfahrt").querySelector('[data-action="abfahrt-aendern"]'),
+        ohneTags(karteVon(T75, "Rückfahrt").querySelector('[data-action="abfahrt-aendern"]').innerHTML), fragen75.length, zeitVon(re75().rueck), re75().rueck.rueckmeldung, re75().rueck.rueckmeldungBereiche],
+      [null, "16:00", true, "Abfahrt heute ändern …", 1, ["16:00", "17:00", "16:00", null], "zu-kalt", ["haende"]]);
     w.frage = async () => true;
     // Nach der Fahrt (auch wenn ich doch später fahre): Knopf in der aufgeklappten Karte
     w.fahrtAufklappen(D + "|rueckfahrt");
     w.wetterWahlSetzen("heute", zeit(D, "17:30"));
     gleich("Nach der Fahrt: der Knopf steht in der aufgeklappten Karte von heute",
-      !!karteVon(zeit(D, "17:30"), "Rückfahrt").querySelector('[data-action="spaeter-los"][data-art="rueckfahrt"]'), true);
+      !!karteVon(zeit(D, "17:30"), "Rückfahrt").querySelector('[data-action="abfahrt-aendern"][data-art="rueckfahrt"]'), true);
     w.fahrtAufklappen(D + "|rueckfahrt");
     w.eval("wetterWahl = null");
     // Verfall: gilt nur heute
@@ -5774,7 +5769,7 @@ async function start() {
     link76.click();
     const detail76 = ohneTags(fensterInhaltHtml());
     wahr("Der Link öffnet den Eintrag mit seinem Wetter (Zeitfenster und tatsächliche Abfahrt)",
-      detail76.startsWith("Eintrag") && detail76.includes("Wetter Hinfahrt 06:00–07:00 grün") && detail76.includes("Rückfahrt 18:30–19:30 · Abfahrt 18:30 statt 16:00 grün"), detail76);
+      detail76.startsWith("Eintrag") && detail76.includes("Wetter Hinfahrt 06:00–07:00 grün: trocken") && detail76.includes("Rückfahrt 18:30–19:30 ⏰ Abfahrt 18:30 statt 16:00 grün: trocken"), detail76);
     w.fensterSchliessen();
     link76.remove();
     localStorage.removeItem(ABW);
@@ -5810,9 +5805,10 @@ async function start() {
     w.eintragAnsicht("g1");
     const detail77 = ohneTags(fensterInhaltHtml());
     wahr("Eintragsansicht mit „beim Fahren“: „−2 °C · Regen …“ und „im Stehen −5 °C · beim Fahren −8 °C bei 18 km/h · Stufe nach „beim Fahren““",
-      detail77.includes("−2 °C · Regen 0 %, 0 mm · Wind 8 km/h") && detail77.includes("im Stehen −5 °C · beim Fahren −8 °C bei 18 km/h · Stufe nach „beim Fahren“") &&
+      detail77.includes("−2 °C · Regen 0 %, 0 mm 👕 Kleidung") && detail77.includes("im Stehen −5 °C · beim Fahren −8 °C bei 18 km/h , Stufe nach beim Fahren") &&
       (detail77.match(/im Stehen −5 °C/g) || []).length === 1 && !detail77.includes("gefühlt"), detail77);
-    wahr("… alte Fahrt ohne „beim Fahren“ (vor 5d): Klammer bleibt", detail77.includes("4 °C (im Stehen 2 °C) · Regen 10 %, 0 mm"), detail77);
+    wahr("… alte Fahrt ohne „beim Fahren“ (vor 5d): ab 5i wie in der Karte „im Stehen 2 °C · beim Fahren –“, ohne Klammer", detail77.includes("4 °C · Regen 10 %, 0 mm 👕 Kleidung im Stehen 2 °C · beim Fahren –") &&
+      !detail77.includes("(im Stehen"), detail77);
     w.fensterSchliessen();
 
     // -------------------------------------------------------------
@@ -6390,6 +6386,318 @@ async function start() {
       [bereichVor84, w.kleidungHinweise("stufe5").map(h => h.text), w.kleidungHinweis("stufe5"), w.seitText("stufe5", z84())],
       [BEREICH84, BEREICH84, null, "seit deiner Änderung am 02.11.: 2× gemischt"]);
     w.Date.now = echtNow84;
+
+    // -------------------------------------------------------------
+    // 85. „Abfahrt heute ändern …“ mit vier Tasten (B21, Release 5i)
+    // -------------------------------------------------------------
+    abschnitt("85. „Abfahrt heute ändern …“ (B21): vier Tasten kumulativ, „Wie geplant“, Ausgrauen an allen drei Grenzen mit Grund, Abfahrt in der Vergangenheit, Vorschau, Texte, VoiceOver");
+    localStorage.removeItem(ABW);
+    w.eval("wetterWahl = null");
+    wetterDaten();
+    const T85 = zeit(D, "15:00");
+    // Regen während der geplanten Rückfahrt (16:00–17:00), danach trocken
+    await laden(aendern(ruhig(), "precipitation_probability", D, "16:00", "17:00", 70), undefined, T85);
+    const ansage85 = () => feld("ab-anzeige").querySelector(".unsichtbar").textContent;
+    const planKnopf = () => w.document.querySelector('#fensterinhalt [data-action="abfahrt-wie-plan"]');
+    const aus85 = () => [-60, -15, 15, 60].map(m => taste(m).disabled);
+    w.abfahrtFormular("rueckfahrt", T85);
+    const anz85 = feld("ab-anzeige");
+    gleich("Geöffnet: Titel, 16:00 „wie geplant“, „Wie geplant (16:00)“ ausgegraut, keine Taste ausgegraut, keine Gründe; Live-Region (polite, atomar) mit Ansage samt Ampel",
+      [ohneTags(w.document.querySelector("#fensterinhalt h2").innerHTML), anzeige(), ohneTags(planKnopf().innerHTML), planKnopf().disabled, aus85(), gruende(),
+        anz85.getAttribute("aria-live"), anz85.getAttribute("aria-atomic"), ansage85(), [...anz85.querySelectorAll('[aria-hidden="true"]')].length, !!w.document.getElementById("ab-abfahrt")],
+      ["Rückfahrt: Abfahrt heute", ["16:00", "wie geplant"], "Wie geplant (16:00)", true, [false, false, false, false], "", "polite", "true",
+        "Abfahrt 16:00, wie geplant. Ampel gelb.", 2, false]);
+    gleich("Tasten für VoiceOver: „1 Stunde früher“, „15 Minuten früher“, „15 Minuten später“, „1 Stunde später“; kein Zeitfeld",
+      [[-60, -15, 15, 60].map(m => taste(m).getAttribute("aria-label")), w.document.querySelectorAll('#fensterinhalt input').length],
+      [["1 Stunde früher", "15 Minuten früher", "15 Minuten später", "1 Stunde später"], 0]);
+    tippeAb(60);
+    const nach60 = anzeige();
+    tippeAb(15);
+    gleich("Kumulativ: +1 h → 17:00 „+1 h“, dann +15 min → 17:15 „+1 h 15 min“; Ansage in Worten; Vorschau folgt sofort; „Wie geplant“ bedienbar",
+      [nach60, anzeige(), ansage85(), vorschau(), planKnopf().disabled],
+      [["17:00", "+1 h"], ["17:15", "+1 h 15 min"], "Abfahrt 17:15, 1 Stunde 15 Minuten später als geplant. Ampel grün.", "Vorschau Rückfahrt 17:15–18:15 grün: trocken", false]);
+    tippeAb(-15);
+    gleich("… dann −15 min → 17:00 „+1 h“", [anzeige(), ansage85()], [["17:00", "+1 h"], "Abfahrt 17:00, 1 Stunde später als geplant. Ampel grün."]);
+    planKnopf().click();
+    gleich("„Wie geplant (16:00)“: zurück auf 16:00, wieder ausgegraut, Vorschau wie geplant (noch nichts gespeichert)",
+      [anzeige(), planKnopf().disabled, vorschau(), localStorage.getItem(ABW)], [["16:00", "wie geplant"], true, "Vorschau Rückfahrt 16:00–17:00 gelb: 70 % Regen", null]);
+    tippeAb(-15); tippeAb(-15);
+    const frueh85 = [anzeige(), ansage85(), vorschau().split(" ").slice(0, 4).join(" ")];
+    gleich("Früher: zweimal −15 min → 15:30 „−30 min“", frueh85,
+      [["15:30", "−30 min"], "Abfahrt 15:30, 30 Minuten früher als geplant. Ampel gelb.", "Vorschau Rückfahrt 15:30–16:30 gelb:"]);
+    await w.abfahrtUebernehmen();
+    gleich("„Übernehmen“ früher: Meldung „Rückfahrt heute ab 15:30 statt 16:00“, nur im Hilfsspeicher",
+      [toast()[0], JSON.parse(localStorage.getItem(ABW))], ["Rückfahrt heute ab 15:30 statt 16:00", { datum: D, hinfahrt: null, rueckfahrt: "15:30" }]);
+    gleich("Karte: „⏰ Abfahrt heute 15:30 statt 16:00 · zurücksetzen“ und „Abfahrt heute ändern …“",
+      [ohneTags(karteVon(T85, "Rückfahrt").querySelector(".verschoben").innerHTML), ohneTags(karteVon(T85, "Rückfahrt").querySelector('[data-action="abfahrt-aendern"]').innerHTML)],
+      ["⏰ Abfahrt heute 15:30 statt 16:00 · zurücksetzen", "Abfahrt heute ändern …"]);
+    localStorage.removeItem(ABW);
+    // Grenze 00:00 (Hinfahrt, geplant 06:00); zugleich eine Abfahrt in der Vergangenheit (jetzt 15:00)
+    w.abfahrtFormular("hinfahrt", T85);
+    gleich("Hinfahrt: Titel „Hinfahrt: Abfahrt heute“, „Wie geplant (06:00)“", [ohneTags(w.document.querySelector("#fensterinhalt h2").innerHTML), ohneTags(planKnopf().innerHTML)],
+      ["Hinfahrt: Abfahrt heute", "Wie geplant (06:00)"]);
+    stelleAb("00:15");
+    const grenze0a = [anzeige(), aus85(), gruende(), taste(-60).getAttribute("aria-describedby"), taste(-15).hasAttribute("aria-describedby")];
+    tippeAb(-15);
+    tippeAb(-15); // ausgegraut: ändert nichts
+    gleich("Grenze 00:00: bei 00:15 nur −1 h ausgegraut (mit Grund), bei 00:00 auch −15 min; ein Tipp auf eine ausgegraute Taste ändert nichts",
+      [grenze0a, anzeige(), aus85(), gruende(), taste(-15).getAttribute("aria-describedby")],
+      [[["00:15", "−5 h 45 min"], [true, false, false, false], "Früher geht nicht: Die Fahrt kann frühestens um 00:00 beginnen.", "ab-grund-frueher", false],
+        ["00:00", "−6 h"], [true, true, false, false], "Früher geht nicht: Die Fahrt kann frühestens um 00:00 beginnen.", "ab-grund-frueher"]);
+    await w.abfahrtUebernehmen();
+    gleich("Abfahrt in der Vergangenheit (00:00, jetzt 15:00) ist erlaubt: übernommen, Meldung",
+      [toast()[0], JSON.parse(localStorage.getItem(ABW)).hinfahrt], ["Hinfahrt heute ab 00:00 statt 06:00", "00:00"]);
+    localStorage.removeItem(ABW);
+    // Grenze 24:00 (Ende spätestens 23:59)
+    w.abfahrtFormular("rueckfahrt", T85);
+    stelleAb("22:00");
+    const grenze24a = [aus85(), gruende()];
+    stelleAb("22:45");
+    gleich("Grenze 24:00: bei 22:00 nur +1 h ausgegraut, bei 22:45 auch +15 min (Ende spätestens 23:59), Grund für VoiceOver an beiden Tasten",
+      [grenze24a, aus85(), gruende(), taste(15).getAttribute("aria-describedby"), taste(60).getAttribute("aria-describedby")],
+      [[[false, false, false, true], "Später geht nicht: Die Fahrt muss vor Mitternacht enden; späteste Abfahrt 22:59."], [false, false, true, true],
+        "Später geht nicht: Die Fahrt muss vor Mitternacht enden; späteste Abfahrt 22:59.", "ab-grund-spaeter", "ab-grund-spaeter"]);
+    // Grenze Hinfahrt vor Rückfahrt, in beiden Richtungen
+    stelleAb("07:00");
+    gleich("Grenze Hinfahrt vor Rückfahrt (Rückfahrt 07:00, Hinfahrt bis 07:00): −15 min und −1 h ausgegraut mit Grund",
+      [anzeige(), aus85(), gruende()], [["07:00", "−9 h"], [true, true, false, false], "Früher geht nicht: Die Rückfahrt kann erst nach dem Ende der Hinfahrt (07:00) beginnen."]);
+    await w.abfahrtUebernehmen();
+    w.abfahrtFormular("hinfahrt", T85);
+    gleich("… und umgekehrt: Hinfahrt bei verschobener Rückfahrt (ab 07:00): +15 min und +1 h ausgegraut mit Grund",
+      [anzeige(), aus85(), gruende()], [["06:00", "wie geplant"], [false, false, true, true], "Später geht nicht: Die Hinfahrt muss vor der Rückfahrt (ab 07:00) enden."]);
+    w.fensterSchliessen();
+    // „Wie geplant“ geht nicht, wenn die andere Fahrt schon über den Plan hinaus verschoben ist
+    localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: "16:30", rueckfahrt: "18:00" }));
+    w.abfahrtFormular("rueckfahrt", T85);
+    gleich("„Wie geplant (16:00)“ ausgegraut mit Grund, wenn die Hinfahrt (16:30–17:30) dann nicht mehr vorher endet",
+      [anzeige(), planKnopf().disabled, gruende(), planKnopf().getAttribute("aria-describedby")],
+      [["18:00", "+2 h"], true, "Früher geht nicht: Die Rückfahrt kann erst nach dem Ende der Hinfahrt (17:30) beginnen.", "ab-grund-frueher"]);
+    // Anderer Grund als in der Richtung: eigene Zeile (Rückfahrt 23:00 → −1 h geht, der Plan 16:00 nicht)
+    w.fensterSchliessen();
+    localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: "16:30", rueckfahrt: "19:00" }));
+    w.abfahrtFormular("rueckfahrt", T85);
+    gleich("… ist der Grund ein anderer als in der Richtung, steht er in einer eigenen Zeile „Wie geplant geht nicht: …“",
+      [anzeige(), aus85(), planKnopf().disabled, gruende(), planKnopf().getAttribute("aria-describedby")],
+      [["19:00", "+3 h"], [false, false, false, false], true, "Wie geplant geht nicht: Die Rückfahrt kann erst nach dem Ende der Hinfahrt (17:30) beginnen.", "ab-grund-plan"]);
+    w.document.querySelector('#fensterinhalt [data-action="fenster-zu"]').click();
+    gleich("„Abbrechen“: Hilfsspeicher unverändert", JSON.parse(localStorage.getItem(ABW)), { datum: D, hinfahrt: "16:30", rueckfahrt: "19:00" });
+    localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: "16:30", rueckfahrt: "18:00" }));
+    gleich("Rückfahrt 18:00 und Hinfahrt 16:30 passen zueinander und gelten beide (ab 5i; bis 5h fiel die Hinfahrt weg, weil sie gegen die geplante Rückfahrt geprüft wurde)",
+      [w.abweichungFuer(T85), w.wetterAnsicht(T85).naechsterTag.fahrten.map(f => f.fahrt.von)], [{ datum: D, hinfahrt: "16:30", rueckfahrt: "18:00" }, ["16:30", "18:00"]]);
+    localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: "16:30", rueckfahrt: "16:15" }));
+    gleich("Passen beide nicht zueinander, gilt wie bisher die Prüfung nacheinander (Hinfahrt gegen die geplante Rückfahrt, dann die Rückfahrt)",
+      w.abweichungFuer(T85), { datum: D, hinfahrt: null, rueckfahrt: "16:15" });
+    localStorage.removeItem(ABW);
+    // Darstellung auf 375 pt: vier Tasten in einer Zeile, Text passt, mindestens 44 pt hoch
+    const rahmen85 = { width: w.frameElement.style.width, height: w.frameElement.style.height };
+    Object.assign(w.frameElement.style, { width: "375px", height: "812px" });
+    w.abfahrtFormular("rueckfahrt", T85);
+    const r85 = [-60, -15, 15, 60].map(m => taste(m).getBoundingClientRect());
+    gleich("375 pt: vier Tasten in einer Zeile, Text passt, mind. 44 pt hoch; die Uhrzeit groß (mind. 32 px)",
+      [new Set(r85.map(r => Math.round(r.top))).size, [-60, -15, 15, 60].every(m => taste(m).scrollWidth <= taste(m).clientWidth + 1), r85.every(r => r.height >= 44),
+        parseFloat(w.getComputedStyle(feld("ab-anzeige").querySelector(".abfahrt-zeit")).fontSize) >= 32],
+      [1, true, true, true]);
+    w.fensterSchliessen();
+    Object.assign(w.frameElement.style, rahmen85);
+
+    // -------------------------------------------------------------
+    // 86. Nachpflegen nach der Fahrt: Empfehlung bleibt (B22, Release 5i)
+    // -------------------------------------------------------------
+    abschnitt("86. Neu berechnen nach „Abfahrt heute ändern“ (B22): vor der Fahrt alles neu, nach Beginn der Fahrt nur die Wetterwerte; Rückfragen, „Rückgängig“, Zählung");
+    localStorage.removeItem(ABW);
+    w.eval("wetterWahl = null");
+    wetterDaten();
+    // Geplante Rückfahrt 16:00–17:00 mild (im Stehen 9 °C), ab 18:00 kalt (im Stehen −5 °C, 0 °C) mit Regen
+    let om86 = ruhig();
+    om86 = aendern(om86, "apparent_temperature", D, "18:00", "20:00", -5);
+    om86 = aendern(om86, "temperature_2m", D, "18:00", "20:00", 0);
+    om86 = aendern(om86, "precipitation_probability", D, "18:00", "20:00", 80);
+    await laden(om86, undefined, zeit(D, "15:00"));
+    const fragen86 = [];
+    w.frage = async text => { fragen86.push(ohneTags(text)); return true; };
+    const re86 = () => w.eval("eintragAm('" + D + "').wetter.rueck");
+    const BLEIBT86 = ["kleidung", "empfehlung", "regenkleidung", "grundlage", "empfohlenAm", "rueckmeldung", "rueckmeldungBereiche", "rueckmeldungKommentar"];
+    const teil86 = (f, felder) => Object.fromEntries(felder.map(k => [k, f[k]]));
+    // Eintrag mit Wetter zur geplanten Zeit (gespeichert um 15:00), danach die Rückmeldung zur Kleidung
+    const eintrag86 = () => {
+      const echt = w.Date.now;
+      w.Date.now = () => zeit(D, "15:00");
+      const e = { id: "e86", datum: D, km: 14.2, vorlage: null, notiz: "", typ: "tag", arbeitsweg: true, wetter: null };
+      w.eintragWetterSetzen(e);
+      w.Date.now = echt;
+      Object.assign(e.wetter.rueck, { rueckmeldung: "zu-kalt", rueckmeldungBereiche: { haende: "zu-kalt" }, rueckmeldungKommentar: "Handschuhe vergessen" });
+      w.eval("daten.eintraege = daten.eintraege.filter(e => e.id !== 'e86'); daten.eintraege.push(" + JSON.stringify(e) + "); speichern()");
+      return kopie(e.wetter.rueck);
+    };
+    const plan86 = eintrag86();
+    gleich("Ausgangslage: gespeichert für 16:00–17:00, Stufe für im Stehen 9 °C, Rückmeldung „zu kalt“ (Hände) mit Kommentar",
+      [plan86.von, plan86.gefuehlt, plan86.rueckmeldung, plan86.rueckmeldungBereiche], ["16:00", 9, "zu-kalt", { haende: "zu-kalt" }]);
+    // a) Vor der Fahrt (15:00) auf 18:00 verschoben: alles neu
+    let vorher86 = localStorage.getItem(TEST_SCHLUESSEL);
+    w.abfahrtFormular("rueckfahrt", zeit(D, "15:30"));
+    stelleAb("18:00");
+    await w.abfahrtUebernehmen();
+    const vor86 = re86();
+    gleich("Vor der Fahrt (15:30 → Abfahrt 18:00): Rückfrage „Die Kleidungsempfehlung wird … neu berechnet. Deine Rückmeldung bleibt.“",
+      fragen86, ["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (18:00–19:00) neu berechnen? " +
+        "Die Kleidungsempfehlung wird für die neue Zeit neu berechnet. Deine Rückmeldung bleibt."]);
+    gleich("… Stufe, Empfehlung und Regenkleidung neu (kalt, Regen), empfohlenAm 15:30, Wetterwerte und Zeitfenster neu; die Rückmeldung bleibt; Meldung mit „Rückgängig“",
+      [vor86.kleidung !== plan86.kleidung, JSON.stringify(vor86.empfehlung) !== JSON.stringify(plan86.empfehlung), vor86.regenkleidung, vor86.empfohlenAm === new Date(zeit(D, "15:30")).toISOString(),
+        [vor86.gefuehlt, vor86.temperatur, vor86.regenWahrscheinlichkeit], zeitVon(vor86), teil86(vor86, ["rueckmeldung", "rueckmeldungBereiche", "rueckmeldungKommentar"]), toast()],
+      [true, true, true, true, [-5, 0, 80], ["18:00", "19:00", "18:00", "16:00"],
+        { rueckmeldung: "zu-kalt", rueckmeldungBereiche: { haende: "zu-kalt" }, rueckmeldungKommentar: "Handschuhe vergessen" }, ["Gespeichertes Wetter der Rückfahrt neu berechnet", true]]);
+    w.rueckgaengig();
+    gleich("„Rückgängig“ nimmt den Eintrag vollständig zurück (Daten gleich wie vorher); die verschobene Abfahrt bleibt",
+      [localStorage.getItem(TEST_SCHLUESSEL) === vorher86, JSON.parse(localStorage.getItem(ABW)).rueckfahrt], [true, "18:00"]);
+    // b) Nachpflegen nach der Fahrt (19:30): doch erst um 18:00 losgefahren
+    localStorage.removeItem(ABW);
+    fragen86.length = 0;
+    eintrag86();
+    const zaehlung86 = kopie(w.rueckmeldungenSeitAenderung());
+    vorher86 = localStorage.getItem(TEST_SCHLUESSEL);
+    w.abfahrtFormular("rueckfahrt", zeit(D, "19:30"));
+    stelleAb("18:00");
+    await w.abfahrtUebernehmen();
+    const nach86 = re86();
+    gleich("Nachpflegen (19:30 → Abfahrt 18:00): Rückfrage „Deine Kleidungsempfehlung und Rückmeldung bleiben.“", fragen86,
+      ["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (18:00–19:00) neu berechnen? Deine Kleidungsempfehlung und Rückmeldung bleiben."]);
+    gleich("… Stufe, Empfehlung, Regenkleidung, Grundlage, empfohlenAm und Rückmeldung (mit Bereichen und Kommentar) unverändert",
+      teil86(nach86, BLEIBT86), teil86(plan86, BLEIBT86));
+    gleich("… die Wetterwerte und das Zeitfenster sind neu (im Stehen −5 °C, 0 °C, Regen 80 %, 18:00–19:00 statt 16:00)",
+      [[nach86.gefuehlt, nach86.temperatur, nach86.regenWahrscheinlichkeit, nach86.ampel], zeitVon(nach86), nach86.beimFahren !== plan86.beimFahren,
+        Object.keys(nach86).filter(k => !BLEIBT86.includes(k)).every(k => w.eval("WETTERWERTE_FAHRT").includes(k)), toast()],
+      [[-5, 0, 80, "gelb"], ["18:00", "19:00", "18:00", "16:00"], true, true, ["Wetterwerte der Rückfahrt neu berechnet, Empfehlung bleibt", true]]);
+    gleich("… die Zählung der Rückmeldungen je Stufe (rueckmeldungenSeitAenderung) ist unverändert", kopie(w.rueckmeldungenSeitAenderung()), zaehlung86);
+    w.rueckgaengig();
+    gleich("„Rückgängig“ nimmt auch das Nachpflegen vollständig zurück", localStorage.getItem(TEST_SCHLUESSEL) === vorher86, true);
+    // Grenze: Beginn des neuen Zeitfensters genau jetzt = die Fahrt hat begonnen
+    const grenze86 = async (uhr) => {
+      localStorage.removeItem(ABW);
+      eintrag86();
+      fragen86.length = 0;
+      localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: null, rueckfahrt: "18:00" }));
+      await w.eintragWetterNachVerschiebung("rueckfahrt", D, zeit(D, uhr));
+      return [fragen86[0].endsWith("Deine Kleidungsempfehlung und Rückmeldung bleiben."), re86().kleidung === plan86.kleidung];
+    };
+    gleich("Grenze: um 17:59 (Beginn 18:00 in der Zukunft) alles neu, um 18:00 schon Nachpflegen", [await grenze86("17:59"), await grenze86("18:00")], [[false, false], [true, true]]);
+    // „Nein“: nichts ändert sich
+    localStorage.removeItem(ABW);
+    eintrag86();
+    vorher86 = localStorage.getItem(TEST_SCHLUESSEL);
+    w.frage = async () => false;
+    localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: null, rueckfahrt: "18:00" }));
+    gleich("„Nein“: der Eintrag bleibt, wie er ist", [await w.eintragWetterNachVerschiebung("rueckfahrt", D, zeit(D, "19:30")), localStorage.getItem(TEST_SCHLUESSEL) === vorher86], [false, true]);
+    w.frage = async () => true;
+    localStorage.removeItem(ABW);
+    w.eval("daten.eintraege = daten.eintraege.filter(e => e.id !== 'e86'); speichern()");
+    wetterLeeren();
+
+    // -------------------------------------------------------------
+    // 87. Vergangene Fahrten wie die Fahrt-Karte (N6, Release 5i)
+    // -------------------------------------------------------------
+    abschnitt("87. Eintragsansicht wie die Fahrt-Karte (N6): Kopf, Ampel mit Begründung, Werte, Kleidung je Bereich, Wind mit Pfeilen je Teilstrecke, alte Einträge, geänderte Wegpunkte, 375 pt");
+    const WALDRAND = { name: "Waldrand", lat: 51.08, lon: 10.17 };
+    const einst87 = (wegpunkte = [BRUECKE, ORTSMITTE, WALDRAND]) => ({ fahrtage: [1, 2, 5], wetter: wetterEinst({ wegpunkte, windTeilstrecken: wegpunkte.map(() => true).concat(true) }) });
+    // Teilstrecke wie gespeichert (kältester Schritt): Kurs der Fahrt, Wind (km/h) und Richtung, aus der er weht
+    const TS = (kurs, wind, richtung, zaehlt = true) => ({ laenge: 3.5, kurs, zaehlt, wind, richtung, luftstrom: 20, beimFahren: 1 });
+    const BEREICHE87 = { kopf: "Stirnband", hals: "", haende: "Handschuhe", oberkoerper: "Jacke, Pullover", beine: "lange Hose", fuesse: "" };
+    const fw87 = aend => FW(Object.assign({ temperatur: 3, gefuehlt: 0, niederschlag: 1.2, regenWahrscheinlichkeit: 70, wind: 8, boeen: 22, ampel: "gelb", kleidung: "stufe4",
+      empfehlung: BEREICHE87, regenkleidung: true, beimFahren: -4, luftfeuchte: 85, windRichtung: 135, windAnteil: { gegen: 0.5, seite: 0.25, ruecken: 0.25 },
+      geschwindigkeit: 22, grundlage: "fahrt", empfohlenAm: "2026-11-09T05:00:00.000Z", von: "06:00", bis: "07:00", abfahrt: "06:00", geplanteAbfahrt: null,
+      rueckmeldungBereiche: {}, rueckmeldungKommentar: "" }, aend));
+    // Hinfahrt: Gegenwind (Nord bei Kurs Nord), von rechts (Süd bei Kurs Ost), Rückenwind (Nord bei Kurs Süd), windstill
+    const hin87 = fw87({ teilstrecken: [TS(0, 14, 0), TS(90, 12, 180), TS(180, 20, 0), TS(0, 0.3, 90)] });
+    // Rückfahrt (gespeichert in der Reihenfolge der Hinfahrt): Gegenwind schwach, zählt nicht, von links, Rückenwind
+    const rueck87 = fw87({ von: "17:15", bis: "18:15", abfahrt: "17:15", geplanteAbfahrt: "16:00", ampel: "gruen", regenWahrscheinlichkeit: 0, niederschlag: 0, boeen: 15, regenkleidung: false,
+      grundlage: "gefuehlt", beimFahren: 2, windAnteil: { gegen: 0.2, seite: 0.4, ruecken: 0.4 }, teilstrecken: [TS(180, 8, 180), TS(270, 30, 270, false), TS(270, 15, 180), TS(90, 25, 270)] });
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: einst87(), eintraege: [
+      AE("n6a", "2026-11-09", 34, EW(hin87, rueck87)),
+      AE("n6b", "2026-11-10", 34, EW(fw87({ teilstrecken: null, windAnteil: null, windRichtung: 270, wind: 15 }), null)),
+      // Vor 5d: alles in einem Feld (Oberkörper), ohne Werte beim Fahren und ohne Windrichtung
+      AE("n6c", "2026-10-19", 34, EW(FW({ empfehlung: { kopf: "", hals: "", haende: "", oberkoerper: "Jacke, lange Hose + Regenjacke", beine: "", fuesse: "" }, regenkleidung: true }), null)),
+      // Ampel: Frost passt (gelb); Gewitter war rot, aus den Werten folgt grün (passt nicht); grün mit Niederschlag: „kaum Regen“
+      AE("n6d", "2026-11-11", 34, EW(fw87({ temperatur: -1, regenWahrscheinlichkeit: 10, niederschlag: 0, ampel: "gelb" }), fw87({ ampel: "rot", regenWahrscheinlichkeit: 10, niederschlag: 0, boeen: 20 }))),
+      AE("n6e", "2026-11-12", 34, EW(fw87({ ampel: "gruen", regenWahrscheinlichkeit: 10, niederschlag: 0.3, boeen: 20 }), fw87({ ampel: "rot", boeen: 65, regenWahrscheinlichkeit: 80 })))] });
+    const karten87 = id => { w.eintragAnsicht(id); return [...w.document.querySelectorAll("#fensterinhalt .eintrag-fahrt")]; };
+    const teile87 = karte => { const t = karte.querySelector(".wind-teile"); if (!t) return null;
+      const kinder = [...t.children], erg = [];
+      for (let i = 0; i < kinder.length; i += 2) {
+        const p = kinder[i + 1];
+        erg.push([kinder[i].textContent, p.tagName.toLowerCase() === "svg" ? [p.getAttribute("class"), p.querySelector("g").getAttribute("transform"), p.getAttribute("aria-label")] : p.textContent]);
+      }
+      return erg; };
+    let k87 = karten87("n6a");
+    const text87 = k => ohneTags(k.innerHTML);
+    wahr("Hinfahrt: Kopf mit Zeitfenster, Ampel mit Begründung aus den gespeicherten Werten, Werte, Kleidung „im Stehen · beim Fahren“ (fett die Grundlage) mit Windlage und Geschwindigkeit",
+      text87(k87[0]).startsWith("Hinfahrt 06:00–07:00 gelb: 70 % Regen 3 °C · Regen 70 %, 1,2 mm 👕 Kleidung im Stehen 0 °C · beim Fahren −4 °C (wechselnd) bei 22 km/h , Stufe nach beim Fahren") &&
+      k87[0].querySelector(".klein strong").textContent === "beim Fahren −4 °C", text87(k87[0]));
+    gleich("Kleidung je Körperbereich (leere entfallen), „☔ + Regenzeug“, keine Markierung „wegen Regen angepasst“; Rückmeldung wie bisher (Felder, Kommentar)",
+      [[...k87[0].querySelectorAll("dl.bereiche dt")].map(x => x.textContent), [...k87[0].querySelectorAll("dl.bereiche dd")].map(x => x.textContent),
+        text87(k87[0]).includes("☔ + Regenzeug"), text87(k87[0]).includes("wegen Regen angepasst"), k87[0].querySelectorAll(".rm-feld").length, !!k87[0].querySelector("textarea, input[type=text]")],
+      [["Kopf", "Hände", "Oberkörper", "Beine"], ["Stirnband", "Handschuhe", "Jacke, Pullover", "lange Hose"], true, false, 6, true]);
+    gleich("Wind Hinfahrt: erste Zeile aus wind, windRichtung, boeen; je Teilstrecke Name und Pfeil: Gegenwind (rot, nach unten), von rechts (orange, nach links), Rückenwind (grün, nach oben), windstill ohne Pfeil",
+      [ohneTags(k87[0].querySelector(".wind-teile").previousElementSibling.innerHTML), teile87(k87[0])],
+      ["🧭 Wind 8 km/h aus Südost (schwach), Böen bis 22 km/h", [
+        ["Musterdorf → Brücke", ["wind-pfeil gegen", "rotate(180 12 12)", "Gegenwind 14 km/h"]],
+        ["Brücke → Ortsmitte", ["wind-pfeil seite", "rotate(270 12 12)", "von rechts 12 km/h"]],
+        ["Ortsmitte → Waldrand", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 20 km/h"]],
+        ["Waldrand → Beispielstadt", "windstill"]]]);
+    wahr("Rückfahrt: Kopf mit Zeitfenster und „⏰ Abfahrt 17:15 statt 16:00“, Ampel „grün: trocken“, fett „im Stehen“",
+      text87(k87[1]).startsWith("Rückfahrt 17:15–18:15 ⏰ Abfahrt 17:15 statt 16:00 grün: trocken 3 °C · Regen 0 %, 0 mm 👕 Kleidung im Stehen 0 °C · beim Fahren 2 °C (wechselnd) bei 22 km/h , Stufe nach im Stehen") &&
+      k87[1].querySelector(".klein strong").textContent === "im Stehen 0 °C" && !k87[1].querySelector(".verschoben button"), text87(k87[1]));
+    gleich("Wind Rückfahrt: umgekehrte Reihenfolge und Namen wie in der Karte; die Teilstrecke, die nicht zählt, entfällt; von links (nach rechts), schwach",
+      teile87(k87[1]), [
+        ["Beispielstadt → Waldrand", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 25 km/h"]],
+        ["Waldrand → Ortsmitte", ["wind-pfeil seite", "rotate(90 12 12)", "von links 15 km/h"]],
+        ["Brücke → Musterdorf", ["wind-pfeil gegen schwach", "rotate(180 12 12)", "Gegenwind 8 km/h, schwach"]]]);
+    gleich("Dieselbe Logik wie windRelativ (Mittel der Fahrt in der Karte; gespeichert ist der kälteste Schritt)",
+      w.windGespeichert(rueck87, true).teile.map(t => [t.text, t.farbe, t.drehung]), [[25, 90, 270], [15, 270, 180], [8, 180, 180]].map(([v, kurs, r]) => { const x = w.windRelativ([{ v, r }], kurs); return [x.text, x.farbe, x.drehung]; }));
+    wahr("Quelle und Stand unten wie bisher; keine Zeitleiste, keine beste Abfahrt, keine Warnungen",
+      ohneTags(fensterInhaltHtml()).includes("Aus der Vorhersage (Open-Meteo), Stand " + w.zeitpunktText("2026-10-20T05:00:00.000Z") + ". Die Ampel berücksichtigt hier nur die Wetterwerte, keine amtlichen Warnungen.") &&
+      !w.document.querySelector("#fensterinhalt .zeitleiste, #fensterinhalt .abfahrt, #fensterinhalt .warnung"), ohneTags(fensterInhaltHtml()));
+    k87 = karten87("n6b");
+    gleich("Fahrt ohne gespeicherte Teilstrecken: nur die erste Windzeile; Rückfahrt „ohne Wetter“",
+      [!!k87[0].querySelector(".wind-teile"), text87(k87[0]).includes("🧭 Wind 15 km/h aus West, Böen bis 22 km/h"), text87(k87[0]).includes("(wechselnd)"),
+        ohneTags(w.document.querySelector("#fensterinhalt .eintrag-wetter").innerHTML)], [false, true, false, "Rückfahrt ohne Wetter"]);
+    k87 = karten87("n6c");
+    gleich("Eintrag vor 5d: Kleidung in einer Zeile, „beim Fahren –“, Wind ohne Richtung, keine Liste je Bereich, kein Zusatz für VoiceOver",
+      [text87(k87[0]), !!k87[0].querySelector("dl.bereiche"), [...k87[0].querySelectorAll(".unsichtbar")].some(x => x.textContent.includes("Stufe nach"))],
+      ["Hinfahrt grün: trocken 5 °C · Regen 10 %, 0 mm 👕 Kleidung im Stehen 3 °C · beim Fahren – Jacke, lange Hose + Regenjacke 🧭 Wind 8 km/h (schwach), Böen bis 20 km/h " +
+        "Wie war die Kleidung? ✓ Alles passte Kopf – Hals – Hände – Oberkörper – Beine – Füße – Tippen wechselt: ✓ passte · ❄︎ zu kalt · ☀︎ zu warm · grau = keine Angabe Gesamt: noch keine Angabe Kommentar (optional)", false, false]);
+    k87 = karten87("n6d");
+    const ampel87 = k => ohneTags(k.querySelector(".ampelzeile").innerHTML);
+    gleich("Ampel: Frost aus den Werten passt zu gelb („gelb: Frost (−1 °C)“); gespeichert rot (z. B. Gewitter), aus den Werten grün → nur die Farbe",
+      [ampel87(k87[0]), ampel87(k87[1]), k87[1].querySelector(".ampelzeile .ampel").className], ["gelb: Frost (−1 °C)", "rot", "ampel rot"]);
+    k87 = karten87("n6e");
+    gleich("… grün mit etwas Niederschlag „grün: kaum Regen“; rot aus Böen „rot: Böen 65 km/h, 80 % Regen“ (rote Gründe zuerst)", [ampel87(k87[0]), ampel87(k87[1])],
+      ["grün: kaum Regen", "rot: Böen 65 km/h, 80 % Regen"]);
+    w.eval("daten.einstellungen.wetter.ampel.gelbTemperatur = -3");
+    k87 = karten87("n6d");
+    gleich("… mit geänderten Ampel-Grenzen (Frost erst unter −3 °C) passt die Farbe nicht mehr: nur „gelb“", ampel87(k87[0]), "gelb");
+    // Geänderte Zahl der Wegpunkte: Namen „Teilstrecke n“ (Rückfahrt mit den Nummern der Hinfahrt)
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: einst87([BRUECKE]), eintraege: [AE("n6a", "2026-11-09", 34, EW(hin87, rueck87))] });
+    k87 = karten87("n6a");
+    gleich("Andere Zahl der Wegpunkte: „Teilstrecke 1 … 4“, Rückfahrt „Teilstrecke 4, 3, 1“ (Nummern der Hinfahrt)",
+      [teile87(k87[0]).map(t => t[0]), teile87(k87[1]).map(t => t[0])], [["Teilstrecke 1", "Teilstrecke 2", "Teilstrecke 3", "Teilstrecke 4"], ["Teilstrecke 4", "Teilstrecke 3", "Teilstrecke 1"]]);
+    w.fensterSchliessen();
+    // Ohne Arbeitsort (keine Teilstrecken in den Einstellungen): ebenso „Teilstrecke n“
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: { fahrtage: [1, 2, 5], wetter: Object.assign(wetterEinst(), { arbeitsort: null }) }, eintraege: [AE("n6a", "2026-11-09", 34, EW(hin87, rueck87))] });
+    gleich("Ohne Arbeitsort: „Teilstrecke 1 …“", teile87(karten87("n6a")[0]).map(t => t[0]), ["Teilstrecke 1", "Teilstrecke 2", "Teilstrecke 3", "Teilstrecke 4"]);
+    w.fensterSchliessen();
+    // Darstellung auf 375 pt (hell bzw. dunkel nach dem Farbschema des Laufs): nichts ragt über den Rand
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: einst87(), eintraege: [AE("n6a", "2026-11-09", 34, EW(hin87, rueck87))] });
+    const rahmen87 = { width: w.frameElement.style.width, height: w.frameElement.style.height };
+    Object.assign(w.frameElement.style, { width: "375px", height: "812px" });
+    k87 = karten87("n6a");
+    const fenster87 = w.document.getElementById("fenster");
+    const rand87 = fenster87.getBoundingClientRect();
+    gleich("375 pt: Fenster ohne waagerechtes Scrollen, Karten, Pfeile und Bereiche innerhalb des Fensters, Pfeile sichtbar (Farbe gesetzt)",
+      [fenster87.scrollWidth <= fenster87.clientWidth + 1, k87.every(k => { const r = k.getBoundingClientRect(); return r.left >= rand87.left && r.right <= rand87.right + 0.5; }),
+        [...w.document.querySelectorAll("#fensterinhalt .wind-pfeil")].every(p => { const r = p.getBoundingClientRect(); return r.width > 0 && r.right <= rand87.right; }),
+        [...w.document.querySelectorAll("#fensterinhalt .wind-pfeil path")].every(p => w.getComputedStyle(p).stroke !== "none")],
+      [true, true, true, true]);
+    w.fensterSchliessen();
+    Object.assign(w.frameElement.style, rahmen87);
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");
   } catch (e) {
     zeile(false, "Unerwarteter Fehler: " + e.message, e.stack);

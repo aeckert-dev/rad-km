@@ -130,10 +130,11 @@ const AKTIONEN = {
   "wetter-aktualisieren": () => wetterAktualisieren(true),
   "wetter-wahl": el => wetterWahlSetzen(el.dataset.wert),
   "fahrt-aufklappen": el => fahrtAufklappen(el.dataset.schluessel),
-  "spaeter-los": el => spaeterFormular(el.dataset.art),
-  "spaeter-plus": el => spaeterPlus(Number(el.dataset.min)),
-  "spaeter-uebernehmen": () => spaeterUebernehmen(),
-  "spaeter-zuruecksetzen": el => spaeterZuruecksetzen(el.dataset.art),
+  "abfahrt-aendern": el => abfahrtFormular(el.dataset.art),
+  "abfahrt-schritt": el => abfahrtSchritt(Number(el.dataset.min)),
+  "abfahrt-wie-plan": () => abfahrtWiePlan(),
+  "abfahrt-uebernehmen": () => abfahrtUebernehmen(),
+  "abfahrt-zuruecksetzen": el => abfahrtZuruecksetzen(el.dataset.art),
   "ampel-bearbeiten": () => ampelFormular(),
   "ampel-standard": () => ampelStandard(),
   "kleidung-bearbeiten": () => kleidungFormular(),
@@ -172,7 +173,6 @@ const AKTIONEN = {
   "import": () => importStarten()
 };
 const AENDERUNGEN = {
-  "spaeter-zeit": () => spaeterAktualisieren(),
   "eintrag-datum": () => eintragDatumGeaendert(),
   "eintrag-vorlage": () => eintragVorlageGeaendert(),
   "protokoll-datum": () => protokollDatumGeaendert(),
@@ -191,7 +191,6 @@ const AENDERUNGEN = {
   "ampel-feld": el => ampelSpeichern(el),
   "rueckmeldung-kommentar": el => rueckmeldungKommentarSetzen(el, true),
   "prognose-datum": () => prognoseAnzeigen(),
-  "spaeter-zeit": () => spaeterAktualisieren(),
   "abwesenheit-zeitraum": () => abwesenheitInfo()
 };
 const EINGABEN = {
@@ -200,7 +199,6 @@ const EINGABEN = {
   "ort-eingabe": () => ortEingabe(),
   "protokoll-km": () => protokollKmEingabe(),
   "prognose-datum": () => prognoseAnzeigen(),
-  "spaeter-zeit": () => spaeterAktualisieren(),
   "rueckmeldung-kommentar": el => rueckmeldungKommentarSetzen(el, false)
 };
 

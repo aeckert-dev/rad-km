@@ -45,6 +45,19 @@ sind immer erfunden.
 - Abwesenheiten (N3, 5g) gehören zu den Daten (`abwesenheiten`). Einträge
   gehen vor: Ein Tag mit Fahrt zählt trotz Abwesenheit als Fahrtag
   (`abwesendAm`, `zaehltAlsFahrtag`).
+- Verschobene Abfahrt (B21, 5i): „Abfahrt heute ändern …“ nur über die Tasten
+  `ABFAHRT_SCHRITTE` (kumulativ, keine freie Eingabe); Grenzen über
+  `abfahrtMinutenPruefen`/`abweichungPruefen`, eine Taste über der Grenze ist
+  `disabled` mit Grund per `aria-describedby`. „Neu berechnen“ eines
+  gespeicherten Eintrags (B22): Hat die Fahrt begonnen (`jetzt` ≥ Beginn des
+  neuen Zeitfensters), nur `WETTERWERTE_FAHRT`; Stufe, Empfehlung, Grundlage,
+  `empfohlenAm` und Rückmeldung bleiben.
+- Eintragsansicht (N6, 5i): jede gespeicherte Fahrt aus denselben Bausteinen
+  wie die Fahrt-Karte (`werteText`, `gefuehltZeileHtml`, `kleidungBereicheHtml`,
+  `windHtml`, `windPfeilHtml`), nur aus gespeicherten Werten; Ampel-Begründung
+  über `ampelGespeichert` (Regeln in `ampelGruende`, gemeinsam mit
+  `fahrtBewerten`), Wind über `windGespeichert`. Änderungen an der Karte
+  betreffen beide.
 - Den Standort des iPhones fragt nur „📍 Aktueller Standort“ im Ortsformular ab
   (auf Tipp); das Wetter nie (seit 5e).
 - Für das iPhone optimiert, Hell- und Dunkelmodus über die Farbvariablen in
@@ -69,13 +82,13 @@ sind immer erfunden.
 | `js/wartung.js` | Werkstatt-Berechnung: Fälligkeit (`intervallStatus`, `saisonStatus`), `werkstattLage`, Standard-Zuordnung, Vorschläge |
 | `js/kalender.js` | Kalenderdatei (.ics) zum Termin eines geplanten Auftrags (UTC aus Europe/Berlin, Vorlaufzeit), Stand im Kalender (`imKalender`) |
 | `js/wartung-ansicht.js` | Reiter Wartung (Aktuell \| Verlauf), Wartungsarten-Liste, Aufträge, Termin mit Vorlaufzeit, Kalender (Knopf in der Karte, Fenster, veralteter Eintrag), Abschluss, Aufgaben, Mängel, Wartungsarten, Prüfbildschirm |
-| `js/wetter.js` | Wetter-Logik: Abruf (Strecke + aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Kleidung (`stufenGrundlage`), Wind (Pfeilrichtung/-farbe), Sonnenauf-/untergang, Abfahrt, `wetterAnsicht` (nächster Fahrtag, heute, weiterer Ort), Wetter je Eintrag mit Zeitfenster, Rückblick (`rueckblickUebernehmen`, `gespeicherteZeiten`) |
+| `js/wetter.js` | Wetter-Logik: Abruf (Strecke + aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel (`fahrtBewerten`, `ampelGruende`, `ampelErgebnis`, `ampelGespeichert`), Kleidung (`stufenGrundlage`), Wind (Pfeilrichtung/-farbe, `windZeile`, `windGespeichert`), Sonnenauf-/untergang, Abfahrt, `wetterAnsicht` (nächster Fahrtag, heute, weiterer Ort), Wetter je Eintrag mit Zeitfenster (`WETTERWERTE_FAHRT`), Rückblick (`rueckblickUebernehmen`, `gespeicherteZeiten`) |
 | `js/abwesenheit.js` | Abwesenheit: `abwesenheitAm`, `abwesendAm` (Einträge gehen vor), Hinweis „Urlaub bis …“ (`abwesenheitVorFahrtag`), Abschnitt in Fahrten → Einträge, Formular (Überschneidung), Löschen, `abwesendeFahrtage` (Statistik) |
-| `js/fahrtag.js` | Nächster Fahrtag (`naechsterFahrtag`, „vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, Abwesenheit), Auswahl im Reiter Wetter (`wetterAuswahl`, 2-Stunden-Regel), „Heute später los“ (`fahrtZeitfenster`, `abweichungPruefen`, Hilfsspeicher `radkm-heute-abfahrt`, `fahrtEnde`) |
+| `js/fahrtag.js` | Nächster Fahrtag (`naechsterFahrtag`, „vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, Abwesenheit), Auswahl im Reiter Wetter (`wetterAuswahl`, 2-Stunden-Regel), „Abfahrt heute ändern“ (`fahrtZeitfenster`, `abweichungPruefen`, `abfahrtMinutenPruefen`, `abweichungText`, `ABFAHRT_SCHRITTE`, `abweichungFuer`, Hilfsspeicher `radkm-heute-abfahrt`, `fahrtEnde`) |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom, Wind auf 1,5 m, Fahrgeschwindigkeit, `fahrtGefuehlt` (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten/Kartenlinks lesen (`ortAusText`), Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag (DWD-Gemeinde) |
-| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappt „vorbei ›“, „Heute später los …“ als Fenster von unten, Link zum gespeicherten Wetter), Kachel, Windpfeile, „gefühlt · beim Fahren“, Wetter-Einstellungen (Hauptseite; Unterseiten Orte und Strecke, Ort-Formular, Kleidung mit Umschalter/Fahrgeschwindigkeit/Plausibilität im Testmodus, Stufe/Regenzusatz, Änderungen, Ampel-Grenzen), Rückmeldung je Körperbereich („✓ Alles passte“, Felder zyklisch, `gesamtText`, Kommentar, `rueckmeldungOffen` bis „Fertig“/Reiterwechsel), Änderungsprotokoll, Zählung ab der letzten Änderung (`seitTitel`/`seitText`, mit „gemischt“), Hinweise zur Stufe und je Bereich (`kleidungHinweise`), „Wo“ je Stufe mit „passte“, letzte Kommentare, „im Stehen · beim Fahren“ |
-| `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (Fahrten → Einträge), Eintragsformular, Prognosefenster |
+| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappt „vorbei ›“, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, `eintragWetterNachVerschiebung`, Link zum gespeicherten Wetter), Kachel, Windpfeile, „gefühlt · beim Fahren“, Wetter-Einstellungen (Hauptseite; Unterseiten Orte und Strecke, Ort-Formular, Kleidung mit Umschalter/Fahrgeschwindigkeit/Plausibilität im Testmodus, Stufe/Regenzusatz, Änderungen, Ampel-Grenzen), Rückmeldung je Körperbereich („✓ Alles passte“, Felder zyklisch, `gesamtText`, Kommentar, `rueckmeldungOffen` bis „Fertig“/Reiterwechsel), Änderungsprotokoll, Zählung ab der letzten Änderung (`seitTitel`/`seitText`, mit „gemischt“), Hinweise zur Stufe und je Bereich (`kleidungHinweise`), „Wo“ je Stufe mit „passte“, letzte Kommentare, „im Stehen · beim Fahren“ |
+| `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (Fahrten → Einträge), Eintragsansicht (`eintragWetterHtml`, `eintragFahrtHtml` wie die Fahrt-Karte), Eintragsformular, Prognosefenster |
 | `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage |
 | `js/sicherung.js` | Export, Prüfung, Vergleich, Import |
 | `js/oberflaeche.js` | Fenster, Rückfrage, Meldung, Rückgängig, `zeichnen()`, Reiter, Unterseiten (`unterseiteZeigen`), Umschalter, Wege, Verankern der Reiterleiste |
