@@ -338,12 +338,16 @@ function fahrtAufklappen(schluessel) {
 // Wert, nach dem die Stufe gewählt ist. Ohne Fahrtrichtung (ohne Arbeitsort) das
 // Mittel aller Richtungen mit der Spanne: „beim Fahren ca. −1 °C (−2 °C bei
 // Gegen-, 2 °C bei Rückenwind)“. Ohne Luftfeuchte: „beim Fahren –“.
-function gefuehltZeileHtml(f, gefuehlt) {
+// Ab 5i für VoiceOver (liest Fettdruck nicht vor) dazu „Stufe nach beim Fahren“
+// bzw. „im Stehen“; "kmh" (Eintragsansicht): Fahrgeschwindigkeit („bei 22 km/h“).
+function gefuehltZeileHtml(f, gefuehlt, kmh = null) {
   const g = f.beimFahren, fett = (an, text) => an ? "<strong>" + text + "</strong>" : text;
   const fahren = !g ? "beim Fahren –"
     : g.ohneRichtung ? fett(f.grundlage === "fahrt", "beim Fahren ca. " + gradText(g.beimFahren)) + " (" + gradText(g.gegen) + " bei Gegen-, " + gradText(g.ruecken) + " bei Rückenwind)"
     : fett(f.grundlage === "fahrt", "beim Fahren " + gradText(g.beimFahren)) + (g.lage ? " (" + g.lage + ")" : "");
-  return fett(f.grundlage === "gefuehlt" && !!g, "im Stehen " + gradText(gefuehlt)) + " · " + fahren;
+  const stufeNach = g && (f.grundlage === "fahrt" || f.grundlage === "gefuehlt")
+    ? '<span class="unsichtbar">, Stufe nach ' + (f.grundlage === "fahrt" ? "beim Fahren" : "im Stehen") + '</span>' : "";
+  return fett(f.grundlage === "gefuehlt" && !!g, "im Stehen " + gradText(gefuehlt)) + " · " + fahren + (g && kmh ? " bei " + zahl1.format(kmh) + " km/h" : "") + stufeNach;
 }
 
 // Wind: erste Zeile mit Himmelsrichtung und Böen (nur Text), darunter je

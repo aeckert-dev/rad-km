@@ -442,26 +442,52 @@ function fahrtBewerten(orteDaten, warnungen, von, bis, g = daten.einstellungen.w
   if (gewitter !== null) grund("rot", "gewitter", "Gewitter", gewitter);
   const glaette = glaetteErkennen(orte, g);
   if (glaette) grund("rot", "glaette", glaette.text, glaette.zeit);
-  if (werte.boeen >= g.rotBoeen) grund("rot", "boeen", "Böen " + kmhText(werte.boeen), erstesMal(alle("boeen"), v => v >= g.rotBoeen));
-  if (werte.intensitaet >= g.rotStarkregen) grund("rot", "regen", "Starkregen " + mmhText(werte.intensitaet), erstesMal(alle("niederschlag"), v => v * 4 >= g.rotStarkregen));
+  // Böen, Starkregen, Regen, Frost (ab 5i in ampelGruende, auch für gespeicherte Fahrten)
+  ampelGruende(werte, g, (feld, bedingung) => erstesMal(alle(feld), bedingung)).forEach(x => grund(x.farbe, x.art, x.text, x.zeit));
+  const e = ampelErgebnis(gruende, werte.niederschlag);
+  return { farbe: e.farbe, gruende: e.gruende, werte, text: e.text };
+}
+// Gründe der Ampel aus den Werten einer Fahrt (ab 5i aus fahrtBewerten
+// herausgelöst, damit gespeicherte Fahrten nach denselben Regeln bewertet werden):
+// Böen und Starkregen rot; Regenwahrscheinlichkeit bzw. Regen, Böen und Frost gelb.
+// "werte": temperatur, boeen, regenWahrscheinlichkeit (oder null), intensitaet
+// (mm/h; null = nicht bekannt, dann entfallen Starkregen und Regen in mm/h).
+// "zeitFuer(feld, bedingung)": ab wann es gilt (ms oder null; ohne Zeitreihe null).
+function ampelGruende(werte, g, zeitFuer = () => null) {
+  const gruende = [];
+  const grund = (farbe, art, text, zeit) => gruende.push({ farbe, art, text, zeit });
+  const mitIntensitaet = typeof werte.intensitaet === "number";
+  if (werte.boeen >= g.rotBoeen) grund("rot", "boeen", "Böen " + kmhText(werte.boeen), zeitFuer("boeen", v => v >= g.rotBoeen));
+  if (mitIntensitaet && werte.intensitaet >= g.rotStarkregen) grund("rot", "regen", "Starkregen " + mmhText(werte.intensitaet), zeitFuer("niederschlag", v => v * 4 >= g.rotStarkregen));
   // Gelb
-  const regenZeit = erstesMal(alle("niederschlag"), v => v > 0);
   const wahrscheinlich = werte.regenWahrscheinlichkeit !== null && werte.regenWahrscheinlichkeit >= g.gelbRegenWahrscheinlichkeit;
-  const regnerisch = werte.intensitaet >= g.gelbNiederschlag && werte.intensitaet < g.rotStarkregen;
+  const regnerisch = mitIntensitaet && werte.intensitaet >= g.gelbNiederschlag && werte.intensitaet < g.rotStarkregen;
   if (wahrscheinlich) {
-    grund("gelb", "regen", werte.regenWahrscheinlichkeit + " % Regen", regenZeit ?? erstesMal(alle("wahrscheinlichkeit"), v => v >= g.gelbRegenWahrscheinlichkeit));
+    grund("gelb", "regen", werte.regenWahrscheinlichkeit + " % Regen", zeitFuer("niederschlag", v => v > 0) ?? zeitFuer("wahrscheinlichkeit", v => v >= g.gelbRegenWahrscheinlichkeit));
   } else if (regnerisch) {
-    grund("gelb", "regen", "Regen " + mmhText(werte.intensitaet), erstesMal(alle("niederschlag"), v => v * 4 >= g.gelbNiederschlag));
+    grund("gelb", "regen", "Regen " + mmhText(werte.intensitaet), zeitFuer("niederschlag", v => v * 4 >= g.gelbNiederschlag));
   }
-  if (werte.boeen >= g.gelbBoeen && werte.boeen < g.rotBoeen) grund("gelb", "boeen", "Böen " + kmhText(werte.boeen), erstesMal(alle("boeen"), v => v >= g.gelbBoeen));
-  if (werte.temperatur < g.gelbTemperatur) grund("gelb", "frost", "Frost (" + gradText(werte.temperatur, 1) + ")", erstesMal(alle("temperatur"), v => v < g.gelbTemperatur));
-
+  if (werte.boeen >= g.gelbBoeen && werte.boeen < g.rotBoeen) grund("gelb", "boeen", "Böen " + kmhText(werte.boeen), zeitFuer("boeen", v => v >= g.gelbBoeen));
+  if (werte.temperatur < g.gelbTemperatur) grund("gelb", "frost", "Frost (" + gradText(werte.temperatur, 1) + ")", zeitFuer("temperatur", v => v < g.gelbTemperatur));
+  return gruende;
+}
+// Farbe und Text der Ampel aus den Gründen: rot vor gelb, sonst grün („trocken“
+// bzw. „kaum Regen“; Böen stehen dann in der Zeile zum Wind)
+function ampelErgebnis(gruende, niederschlag) {
   const farbe = gruende.some(x => x.farbe === "rot") ? "rot" : gruende.length ? "gelb" : "gruen";
   // Rote Gründe zuerst, sonst in der Reihenfolge oben (Warnungen, Gewitter, Glätte, Böen, Regen, …)
   gruende.sort((a, b) => (a.farbe === "rot" ? 0 : 1) - (b.farbe === "rot" ? 0 : 1));
-  // Grün: Böen stehen in der Zeile zum Wind; in der Begründung nur, wenn sie Gelb oder Rot auslösen
-  const ruhig = werte.niederschlag > 0 ? "kaum Regen" : "trocken";
-  return { farbe, gruende, werte, text: FARBWORT[farbe] + ": " + (gruende.length ? gruende.slice(0, 3).map(grundText).join(", ") : ruhig) };
+  const ruhig = niederschlag > 0 ? "kaum Regen" : "trocken";
+  return { farbe, gruende, text: FARBWORT[farbe] + ": " + (gruende.length ? gruende.slice(0, 3).map(grundText).join(", ") : ruhig) };
+}
+// Ampel einer gespeicherten Fahrt (ab 5i, N6): aus ihren Werten mit den aktuellen
+// Ampel-Grenzen nach denselben Regeln wie fahrtBewerten, soweit die Werte
+// gespeichert sind (Böen, Regenwahrscheinlichkeit, Niederschlag, Frost). Nicht
+// gespeichert sind Warnungen, Gewitter, Glätte und die Regenintensität. "passt":
+// die abgeleitete Farbe ist die gespeicherte (sonst zeigt die Eintragsansicht nur die Farbe).
+function ampelGespeichert(f, g = daten.einstellungen.wetter.ampel) {
+  const e = ampelErgebnis(ampelGruende({ temperatur: f.temperatur, boeen: f.boeen, regenWahrscheinlichkeit: f.regenWahrscheinlichkeit, intensitaet: null }, g), f.niederschlag);
+  return Object.assign(e, { passt: e.farbe === f.ampel });
 }
 
 // Warnungen aller Orte ohne Doppelte (gleiches Ereignis, gleiche Stufe und Zeit), mit den betroffenen Orten
@@ -628,10 +654,32 @@ function windJeTeilstrecke(windJeOrt, strecken, rueck) {
 // (Wind je Teilstrecke) setzt die Fahrt dazu. null ohne Werte.
 function windAllgemein(proben, boeen) {
   const m = windMittel(proben);
-  if (!m) return null;
-  const s = windStaerke(m.kmh), richtung = HIMMELSRICHTUNGEN[Math.round(winkelRunden(m.grad) / 45) % 8];
-  return Object.assign(s, { grad: m.grad, richtung, boeen, teile: [],
-    text: (s.windstill ? "Windstill" : "Wind " + kmhText(m.kmh) + " aus " + richtung + (s.schwach ? " (schwach)" : "")) + ", Böen bis " + kmhText(boeen) });
+  return m ? windZeile(m.kmh, m.grad, boeen) : null;
+}
+// Erste Zeile des Winds aus mittlerem Wind (km/h), Richtung (Grad, aus der er weht;
+// null = unbekannt, dann ohne „aus …“, z. B. bei gespeichertem Wetter von vor 5d) und Böen
+function windZeile(kmh, grad, boeen) {
+  const s = windStaerke(kmh), richtung = grad === null ? null : HIMMELSRICHTUNGEN[Math.round(winkelRunden(grad) / 45) % 8];
+  return Object.assign(s, { grad, richtung, boeen, teile: [],
+    text: (s.windstill ? "Windstill" : "Wind " + kmhText(kmh) + (richtung ? " aus " + richtung : "") + (s.schwach ? " (schwach)" : "")) + ", Böen bis " + kmhText(boeen) });
+}
+// Wind einer gespeicherten Fahrt wie in der Karte (ab 5i, N6): erste Zeile aus
+// wind, windRichtung und boeen; darunter je gespeicherter Teilstrecke, die zählt,
+// der Pfeil aus ihrem Kurs und ihrem Wind (gespeichert ist der kälteste Schritt,
+// nicht das Mittel der Fahrt) wie windRelativ. Namen aus den aktuellen Wegpunkten,
+// wenn die Zahl der Teilstrecken noch passt, sonst „Teilstrecke 1“, „Teilstrecke
+// 2“ … (Nummern der Hinfahrt). Die Rückfahrt in umgekehrter Reihenfolge wie in der
+// Karte. null ohne Werte.
+function windGespeichert(f, rueck, w = daten.einstellungen.wetter) {
+  if (!istEndlich(f.wind) || !istEndlich(f.boeen)) return null;
+  const wind = windZeile(f.wind, istEndlich(f.windRichtung) ? f.windRichtung : null, f.boeen);
+  const gespeichert = Array.isArray(f.teilstrecken) ? f.teilstrecken : [];
+  // Wie in fahrtGefuehlt: gespeichert sind die Teilstrecken mit Länge, in der Reihenfolge der Hinfahrt
+  const aktuell = teilstrecken(w).filter(t => t.laenge > 0);
+  const reihe = gespeichert.map((t, i) => ({ t, titel: aktuell.length === gespeichert.length ? teilstreckeTitel(aktuell[i], rueck) : "Teilstrecke " + (i + 1) }));
+  wind.teile = (rueck ? reihe.reverse() : reihe).filter(x => x.t.zaehlt && istEndlich(x.t.wind) && istEndlich(x.t.richtung) && istEndlich(x.t.kurs))
+    .map(x => Object.assign({ titel: x.titel }, windRelativ([{ v: x.t.wind, r: x.t.richtung }], x.t.kurs)));
+  return wind;
 }
 
 // ---------- Sonnenauf- und -untergang ----------

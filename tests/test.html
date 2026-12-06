@@ -1946,7 +1946,7 @@ async function start() {
     seite = ohneTags(ablageR.innerHTML);
     wahr("Reiter Wetter: Tag, Fahrten mit Ampel und Begründung, Werte, Kleidung, Wind, Abfahrt",
       ["Morgen, Di 27.10.", "Hinfahrt 06:00–07:00 grün: trocken", "Rückfahrt 16:00–17:00 rot: Gewitter ab 16:45",
-        "10 °C · Regen 0 %, 0 mm 🌅 Sonnenaufgang 07:24 · Fahrt im Dunkeln 👕 Kleidung im Stehen 9 °C · beim Fahren 7 °C (kaum Wind) Kopf leichte Mütze Hände Unterziehhandschuhe Oberkörper 2 T-Shirts, warmer Pullover Beine Hose Füße Socken",
+        "10 °C · Regen 0 %, 0 mm 🌅 Sonnenaufgang 07:24 · Fahrt im Dunkeln 👕 Kleidung im Stehen 9 °C · beim Fahren 7 °C (kaum Wind) , Stufe nach im Stehen Kopf leichte Mütze Hände Unterziehhandschuhe Oberkörper 2 T-Shirts, warmer Pullover Beine Hose Füße Socken",
         "🧭 Wind 5 km/h aus Süd (schwach), Böen bis 15 km/h Musterdorf → Beispielstadt",
         "🕒 Abfahrt 15:45 statt 16:00: trocken, Gewitter erst ab 16:45"].every(t => seite.includes(t)), seite);
     gleich("Zeitleiste: acht Viertelstunden 15:30–17:30, drei rot, die beste Fahrt (15:45–16:45) markiert",
@@ -2102,7 +2102,7 @@ async function start() {
       w5d.document.getElementById("inhalt").textContent);
     w5d.eintragAnsicht("e-tag1");
     const detail5 = w5d.document.getElementById("fensterinhalt").textContent;
-    wahr("Detailansicht eines umgewandelten Eintrags: die damals empfohlene Kleidung", detail5.includes("👕 Jacke, leichter Pullover, dünne Handschuhe, kleiner Schal + Regenjacke, Regenhose"), detail5);
+    wahr("Detailansicht eines umgewandelten Eintrags: die damals empfohlene Kleidung (vor 5d in einem Feld: eine Zeile)", detail5.includes("beim Fahren –Jacke, leichter Pullover, dünne Handschuhe, kleiner Schal + Regenjacke, Regenhose"), detail5);
     w5d.fensterSchliessen();
     w5d.frameElement.remove();
     const v5Kleidung = f => { const d = kopie(v5d); f(d.einstellungen.wetter.kleidung); return w.datenEinlesen(JSON.stringify(d)).einstellungen.wetter.kleidung; };
@@ -2483,11 +2483,11 @@ async function start() {
     w.eintragAnsicht("r4");
     detail = ohneTags(fensterInhaltHtml());
     wahr("Detailansicht: Wetter je Fahrt mit Ampel, Werten, Kleidung, „Wie war die Kleidung?“ und Quelle",
-      ["Wetter Hinfahrt grün", "5 °C (im Stehen 3 °C) · Regen 10 %, 0 mm · Wind 8 km/h · Böen 20 km/h",
-        "👕 mittlere Mütze · Schal · Übergangshandschuhe · T-Shirt, leichter Pullover, warmer Pullover · Hose · Socken", "Wie war die Kleidung? ✓ Alles passte Kopf – Hals – Hände – Oberkörper – Beine – Füße – Tippen wechselt: ✓ passte · ❄︎ zu kalt · ☀︎ zu warm · grau = keine Angabe Gesamt: noch keine Angabe Kommentar (optional)",
+      ["Wetter Hinfahrt grün: trocken", "5 °C · Regen 10 %, 0 mm 👕 Kleidung im Stehen 3 °C · beim Fahren –",
+        "mittlere Mütze · Schal · Übergangshandschuhe · T-Shirt, leichter Pullover, warmer Pullover · Hose · Socken 🧭 Wind 8 km/h (schwach), Böen bis 20 km/h", "Wie war die Kleidung? ✓ Alles passte Kopf – Hals – Hände – Oberkörper – Beine – Füße – Tippen wechselt: ✓ passte · ❄︎ zu kalt · ☀︎ zu warm · grau = keine Angabe Gesamt: noch keine Angabe Kommentar (optional)",
         "Aus der Vorhersage (Open-Meteo), Stand", "Die Ampel berücksichtigt hier nur die Wetterwerte, keine amtlichen Warnungen."].every(t => detail.includes(t)), detail);
     w.eintragAnsicht("r1");
-    wahr("Detailansicht: die tatsächlich empfohlene Kleidung (Zwiebelprinzip)", ohneTags(fensterInhaltHtml()).includes("👕 leichte Mütze · Übergangshandschuhe · T-Shirt, warmer Pullover, Regenjacke · Hose · Socken"),
+    wahr("Detailansicht: die tatsächlich empfohlene Kleidung (Zwiebelprinzip)", ohneTags(fensterInhaltHtml()).includes("Kopf leichte Mütze Hände Übergangshandschuhe Oberkörper T-Shirt, warmer Pullover, Regenjacke Beine Hose Füße Socken ☔ + Regenzeug"),
       ohneTags(fensterInhaltHtml()));
     w.eintragAnsicht("r4");
     const kopfD = () => w.document.querySelector('#fensterinhalt [data-action="rueckmeldung-feld"][data-fahrt="hin"][data-bereich="kopf"]');
@@ -2531,7 +2531,7 @@ async function start() {
     const detailAus2 = ohneTags(fensterInhaltHtml());
     gleich("Aus: keine Karte „Wie war die Kleidung?“, keine Knöpfe in der Detailansicht; gegebene Rückmeldung als Text; Rückmeldungen und Auswertung bleiben",
       [offen(zeit(D, "17:30")), karte.includes("Wie war die Kleidung?"), detailAus.includes("Wie war die Kleidung?"), !!w.document.querySelector('#fensterinhalt [data-action^="rueckmeldung"]'),
-        detailAus2.includes("Rückmeldung: passte"), detailAus.includes("👕 leichte Mütze"), kopie(w.eval("daten.eintraege")), w.auswertungText(w.rueckmeldungenAuswerten().stufe5),
+        detailAus2.includes("Rückmeldung: passte"), detailAus.includes("Kopf leichte Mütze"), kopie(w.eval("daten.eintraege")), w.auswertungText(w.rueckmeldungenAuswerten().stufe5),
         w.kleidungKurztext(kleidungJetzt())],
       [[], false, false, false, true, true, rmVorher, "1× passte", "8 Stufen nach „im Stehen“ · Regenzusatz ab 40 % / 60 % · Rückmeldung aus · Standard"]);
     w.fensterSchliessen();
@@ -5222,8 +5222,8 @@ async function start() {
     gleich("… Import → Export → Import verlustfrei", kopie(w.datenEinlesen(w.exportInhalt())).eintraege.find(e => e.datum === "2026-11-09").wetter, e71.wetter);
     w.eintragAnsicht(e71.id);
     const detail71 = ohneTags(fensterInhaltHtml());
-    wahr("Detailansicht: „beim Fahren … (Gegenwind) bei 17 km/h · Stufe nach „beim Fahren““", detail71.includes("beim Fahren " + w.gradText(e71.wetter.hin.beimFahren) +
-      " (Gegenwind) bei 17 km/h · Stufe nach „beim Fahren“") && detail71.includes("(Rückenwind) bei 17 km/h"), detail71);
+    wahr("Detailansicht: „beim Fahren … (Gegenwind) bei 17 km/h“, für VoiceOver „Stufe nach beim Fahren“ (ab 5i wie die Karte)", detail71.includes("beim Fahren " + w.gradText(e71.wetter.hin.beimFahren) +
+      " (Gegenwind) bei 17 km/h , Stufe nach beim Fahren") && detail71.includes("(Rückenwind) bei 17 km/h , Stufe nach beim Fahren"), detail71);
     w.fensterSchliessen();
     // „Wetter nachtragen“ mit dem Rückblick: Rückblick-Wetter von vor 5d bekommt nur die neuen Werte
     setze7({ fahrrad: F("2026-01-01", 0), vorlagen: [{ id: "v-arbeit", name: "Arbeit", km: 34, arbeitsweg: true }], einstellungen: { fahrtage: [1, 2, 5], wetter: mitFahrt() }, eintraege: [
@@ -5250,7 +5250,8 @@ async function start() {
         new Date(NB).toISOString(), "fahrt"]);
     gleich("Danach nichts mehr nachzutragen", w.rueckblickKandidaten("2026-11-12").map(e => e.id), []);
     w.eintragAnsicht("n1");
-    wahr("Detailansicht eines nachgetragenen Eintrags von vor 5d: „… · Stufe nach „im Stehen“ (vor 5d)“", ohneTags(fensterInhaltHtml()).includes("· Stufe nach „im Stehen“ (vor 5d)"), ohneTags(fensterInhaltHtml()));
+    wahr("Detailansicht eines nachgetragenen Eintrags von vor 5d: „im Stehen“ fett, für VoiceOver „Stufe nach im Stehen“ (ab 5i wie die Karte)",
+      ohneTags(fensterInhaltHtml()).includes("(Gegenwind) bei 17 km/h , Stufe nach im Stehen") && fensterInhaltHtml().includes("<strong>im Stehen 3 °C</strong>"), ohneTags(fensterInhaltHtml()));
     w.fensterSchliessen();
 
     // -------------------------------------------------------------
@@ -5768,7 +5769,7 @@ async function start() {
     link76.click();
     const detail76 = ohneTags(fensterInhaltHtml());
     wahr("Der Link öffnet den Eintrag mit seinem Wetter (Zeitfenster und tatsächliche Abfahrt)",
-      detail76.startsWith("Eintrag") && detail76.includes("Wetter Hinfahrt 06:00–07:00 grün") && detail76.includes("Rückfahrt 18:30–19:30 · Abfahrt 18:30 statt 16:00 grün"), detail76);
+      detail76.startsWith("Eintrag") && detail76.includes("Wetter Hinfahrt 06:00–07:00 grün: trocken") && detail76.includes("Rückfahrt 18:30–19:30 ⏰ Abfahrt 18:30 statt 16:00 grün: trocken"), detail76);
     w.fensterSchliessen();
     link76.remove();
     localStorage.removeItem(ABW);
@@ -5804,9 +5805,10 @@ async function start() {
     w.eintragAnsicht("g1");
     const detail77 = ohneTags(fensterInhaltHtml());
     wahr("Eintragsansicht mit „beim Fahren“: „−2 °C · Regen …“ und „im Stehen −5 °C · beim Fahren −8 °C bei 18 km/h · Stufe nach „beim Fahren““",
-      detail77.includes("−2 °C · Regen 0 %, 0 mm · Wind 8 km/h") && detail77.includes("im Stehen −5 °C · beim Fahren −8 °C bei 18 km/h · Stufe nach „beim Fahren“") &&
+      detail77.includes("−2 °C · Regen 0 %, 0 mm 👕 Kleidung") && detail77.includes("im Stehen −5 °C · beim Fahren −8 °C bei 18 km/h , Stufe nach beim Fahren") &&
       (detail77.match(/im Stehen −5 °C/g) || []).length === 1 && !detail77.includes("gefühlt"), detail77);
-    wahr("… alte Fahrt ohne „beim Fahren“ (vor 5d): Klammer bleibt", detail77.includes("4 °C (im Stehen 2 °C) · Regen 10 %, 0 mm"), detail77);
+    wahr("… alte Fahrt ohne „beim Fahren“ (vor 5d): ab 5i wie in der Karte „im Stehen 2 °C · beim Fahren –“, ohne Klammer", detail77.includes("4 °C · Regen 10 %, 0 mm 👕 Kleidung im Stehen 2 °C · beim Fahren –") &&
+      !detail77.includes("(im Stehen"), detail77);
     w.fensterSchliessen();
 
     // -------------------------------------------------------------
@@ -6589,6 +6591,113 @@ async function start() {
     localStorage.removeItem(ABW);
     w.eval("daten.eintraege = daten.eintraege.filter(e => e.id !== 'e86'); speichern()");
     wetterLeeren();
+
+    // -------------------------------------------------------------
+    // 87. Vergangene Fahrten wie die Fahrt-Karte (N6, Release 5i)
+    // -------------------------------------------------------------
+    abschnitt("87. Eintragsansicht wie die Fahrt-Karte (N6): Kopf, Ampel mit Begründung, Werte, Kleidung je Bereich, Wind mit Pfeilen je Teilstrecke, alte Einträge, geänderte Wegpunkte, 375 pt");
+    const HOF = { name: "Hof", lat: 51.08, lon: 10.17 };
+    const einst87 = (wegpunkte = [BRUECKE, ORTSMITTE, HOF]) => ({ fahrtage: [1, 2, 5], wetter: wetterEinst({ wegpunkte, windTeilstrecken: wegpunkte.map(() => true).concat(true) }) });
+    // Teilstrecke wie gespeichert (kältester Schritt): Kurs der Fahrt, Wind (km/h) und Richtung, aus der er weht
+    const TS = (kurs, wind, richtung, zaehlt = true) => ({ laenge: 3.5, kurs, zaehlt, wind, richtung, luftstrom: 20, beimFahren: 1 });
+    const BEREICHE87 = { kopf: "Stirnband", hals: "", haende: "Handschuhe", oberkoerper: "Jacke, Pullover", beine: "lange Hose", fuesse: "" };
+    const fw87 = aend => FW(Object.assign({ temperatur: 3, gefuehlt: 0, niederschlag: 1.2, regenWahrscheinlichkeit: 70, wind: 8, boeen: 22, ampel: "gelb", kleidung: "stufe4",
+      empfehlung: BEREICHE87, regenkleidung: true, beimFahren: -4, luftfeuchte: 85, windRichtung: 135, windAnteil: { gegen: 0.5, seite: 0.25, ruecken: 0.25 },
+      geschwindigkeit: 22, grundlage: "fahrt", empfohlenAm: "2026-11-09T05:00:00.000Z", von: "06:00", bis: "07:00", abfahrt: "06:00", geplanteAbfahrt: null,
+      rueckmeldungBereiche: {}, rueckmeldungKommentar: "" }, aend));
+    // Hinfahrt: Gegenwind (Nord bei Kurs Nord), von rechts (Süd bei Kurs Ost), Rückenwind (Nord bei Kurs Süd), windstill
+    const hin87 = fw87({ teilstrecken: [TS(0, 14, 0), TS(90, 12, 180), TS(180, 20, 0), TS(0, 0.3, 90)] });
+    // Rückfahrt (gespeichert in der Reihenfolge der Hinfahrt): Gegenwind schwach, zählt nicht, von links, Rückenwind
+    const rueck87 = fw87({ von: "17:15", bis: "18:15", abfahrt: "17:15", geplanteAbfahrt: "16:00", ampel: "gruen", regenWahrscheinlichkeit: 0, niederschlag: 0, boeen: 15, regenkleidung: false,
+      grundlage: "gefuehlt", beimFahren: 2, windAnteil: { gegen: 0.2, seite: 0.4, ruecken: 0.4 }, teilstrecken: [TS(180, 8, 180), TS(270, 30, 270, false), TS(270, 15, 180), TS(90, 25, 270)] });
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: einst87(), eintraege: [
+      AE("n6a", "2026-11-09", 34, EW(hin87, rueck87)),
+      AE("n6b", "2026-11-10", 34, EW(fw87({ teilstrecken: null, windAnteil: null, windRichtung: 270, wind: 15 }), null)),
+      // Vor 5d: alles in einem Feld (Oberkörper), ohne Werte beim Fahren und ohne Windrichtung
+      AE("n6c", "2026-10-19", 34, EW(FW({ empfehlung: { kopf: "", hals: "", haende: "", oberkoerper: "Jacke, lange Hose + Regenjacke", beine: "", fuesse: "" }, regenkleidung: true }), null)),
+      // Ampel: Frost passt (gelb); Gewitter war rot, aus den Werten folgt grün (passt nicht); grün mit Niederschlag: „kaum Regen“
+      AE("n6d", "2026-11-11", 34, EW(fw87({ temperatur: -1, regenWahrscheinlichkeit: 10, niederschlag: 0, ampel: "gelb" }), fw87({ ampel: "rot", regenWahrscheinlichkeit: 10, niederschlag: 0, boeen: 20 }))),
+      AE("n6e", "2026-11-12", 34, EW(fw87({ ampel: "gruen", regenWahrscheinlichkeit: 10, niederschlag: 0.3, boeen: 20 }), fw87({ ampel: "rot", boeen: 65, regenWahrscheinlichkeit: 80 })))] });
+    const karten87 = id => { w.eintragAnsicht(id); return [...w.document.querySelectorAll("#fensterinhalt .eintrag-fahrt")]; };
+    const teile87 = karte => { const t = karte.querySelector(".wind-teile"); if (!t) return null;
+      const kinder = [...t.children], erg = [];
+      for (let i = 0; i < kinder.length; i += 2) {
+        const p = kinder[i + 1];
+        erg.push([kinder[i].textContent, p.tagName.toLowerCase() === "svg" ? [p.getAttribute("class"), p.querySelector("g").getAttribute("transform"), p.getAttribute("aria-label")] : p.textContent]);
+      }
+      return erg; };
+    let k87 = karten87("n6a");
+    const text87 = k => ohneTags(k.innerHTML);
+    wahr("Hinfahrt: Kopf mit Zeitfenster, Ampel mit Begründung aus den gespeicherten Werten, Werte, Kleidung „im Stehen · beim Fahren“ (fett die Grundlage) mit Windlage und Geschwindigkeit",
+      text87(k87[0]).startsWith("Hinfahrt 06:00–07:00 gelb: 70 % Regen 3 °C · Regen 70 %, 1,2 mm 👕 Kleidung im Stehen 0 °C · beim Fahren −4 °C (wechselnd) bei 22 km/h , Stufe nach beim Fahren") &&
+      k87[0].querySelector(".klein strong").textContent === "beim Fahren −4 °C", text87(k87[0]));
+    gleich("Kleidung je Körperbereich (leere entfallen), „☔ + Regenzeug“, keine Markierung „wegen Regen angepasst“; Rückmeldung wie bisher (Felder, Kommentar)",
+      [[...k87[0].querySelectorAll("dl.bereiche dt")].map(x => x.textContent), [...k87[0].querySelectorAll("dl.bereiche dd")].map(x => x.textContent),
+        text87(k87[0]).includes("☔ + Regenzeug"), text87(k87[0]).includes("wegen Regen angepasst"), k87[0].querySelectorAll(".rm-feld").length, !!k87[0].querySelector("textarea, input[type=text]")],
+      [["Kopf", "Hände", "Oberkörper", "Beine"], ["Stirnband", "Handschuhe", "Jacke, Pullover", "lange Hose"], true, false, 6, true]);
+    gleich("Wind Hinfahrt: erste Zeile aus wind, windRichtung, boeen; je Teilstrecke Name und Pfeil: Gegenwind (rot, nach unten), von rechts (orange, nach links), Rückenwind (grün, nach oben), windstill ohne Pfeil",
+      [ohneTags(k87[0].querySelector(".wind-teile").previousElementSibling.innerHTML), teile87(k87[0])],
+      ["🧭 Wind 8 km/h aus Südost (schwach), Böen bis 22 km/h", [
+        ["Musterdorf → Brücke", ["wind-pfeil gegen", "rotate(180 12 12)", "Gegenwind 14 km/h"]],
+        ["Brücke → Ortsmitte", ["wind-pfeil seite", "rotate(270 12 12)", "von rechts 12 km/h"]],
+        ["Ortsmitte → Hof", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 20 km/h"]],
+        ["Hof → Beispielstadt", "windstill"]]]);
+    wahr("Rückfahrt: Kopf mit Zeitfenster und „⏰ Abfahrt 17:15 statt 16:00“, Ampel „grün: trocken“, fett „im Stehen“",
+      text87(k87[1]).startsWith("Rückfahrt 17:15–18:15 ⏰ Abfahrt 17:15 statt 16:00 grün: trocken 3 °C · Regen 0 %, 0 mm 👕 Kleidung im Stehen 0 °C · beim Fahren 2 °C (wechselnd) bei 22 km/h , Stufe nach im Stehen") &&
+      k87[1].querySelector(".klein strong").textContent === "im Stehen 0 °C" && !k87[1].querySelector(".verschoben button"), text87(k87[1]));
+    gleich("Wind Rückfahrt: umgekehrte Reihenfolge und Namen wie in der Karte; die Teilstrecke, die nicht zählt, entfällt; von links (nach rechts), schwach",
+      teile87(k87[1]), [
+        ["Beispielstadt → Hof", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 25 km/h"]],
+        ["Hof → Ortsmitte", ["wind-pfeil seite", "rotate(90 12 12)", "von links 15 km/h"]],
+        ["Brücke → Musterdorf", ["wind-pfeil gegen schwach", "rotate(180 12 12)", "Gegenwind 8 km/h, schwach"]]]);
+    gleich("Dieselbe Logik wie windRelativ (Mittel der Fahrt in der Karte; gespeichert ist der kälteste Schritt)",
+      w.windGespeichert(rueck87, true).teile.map(t => [t.text, t.farbe, t.drehung]), [[25, 90, 270], [15, 270, 180], [8, 180, 180]].map(([v, kurs, r]) => { const x = w.windRelativ([{ v, r }], kurs); return [x.text, x.farbe, x.drehung]; }));
+    wahr("Quelle und Stand unten wie bisher; keine Zeitleiste, keine beste Abfahrt, keine Warnungen",
+      ohneTags(fensterInhaltHtml()).includes("Aus der Vorhersage (Open-Meteo), Stand 20.10.2026, 07:00 Uhr. Die Ampel berücksichtigt hier nur die Wetterwerte, keine amtlichen Warnungen.") &&
+      !w.document.querySelector("#fensterinhalt .zeitleiste, #fensterinhalt .abfahrt, #fensterinhalt .warnung"), ohneTags(fensterInhaltHtml()));
+    k87 = karten87("n6b");
+    gleich("Fahrt ohne gespeicherte Teilstrecken: nur die erste Windzeile; Rückfahrt „ohne Wetter“",
+      [!!k87[0].querySelector(".wind-teile"), text87(k87[0]).includes("🧭 Wind 15 km/h aus West, Böen bis 22 km/h"), text87(k87[0]).includes("(wechselnd)"),
+        ohneTags(w.document.querySelector("#fensterinhalt .eintrag-wetter").innerHTML)], [false, true, false, "Rückfahrt ohne Wetter"]);
+    k87 = karten87("n6c");
+    gleich("Eintrag vor 5d: Kleidung in einer Zeile, „beim Fahren –“, Wind ohne Richtung, keine Liste je Bereich, kein Zusatz für VoiceOver",
+      [text87(k87[0]), !!k87[0].querySelector("dl.bereiche"), [...k87[0].querySelectorAll(".unsichtbar")].some(x => x.textContent.includes("Stufe nach"))],
+      ["Hinfahrt grün: trocken 5 °C · Regen 10 %, 0 mm 👕 Kleidung im Stehen 3 °C · beim Fahren – Jacke, lange Hose + Regenjacke 🧭 Wind 8 km/h (schwach), Böen bis 20 km/h " +
+        "Wie war die Kleidung? ✓ Alles passte Kopf – Hals – Hände – Oberkörper – Beine – Füße – Tippen wechselt: ✓ passte · ❄︎ zu kalt · ☀︎ zu warm · grau = keine Angabe Gesamt: noch keine Angabe Kommentar (optional)", false, false]);
+    k87 = karten87("n6d");
+    const ampel87 = k => ohneTags(k.querySelector(".ampelzeile").innerHTML);
+    gleich("Ampel: Frost aus den Werten passt zu gelb („gelb: Frost (−1 °C)“); gespeichert rot (z. B. Gewitter), aus den Werten grün → nur die Farbe",
+      [ampel87(k87[0]), ampel87(k87[1]), k87[1].querySelector(".ampelzeile .ampel").className], ["gelb: Frost (−1 °C)", "rot", "ampel rot"]);
+    k87 = karten87("n6e");
+    gleich("… grün mit etwas Niederschlag „grün: kaum Regen“; rot aus Böen „rot: Böen 65 km/h, 80 % Regen“ (rote Gründe zuerst)", [ampel87(k87[0]), ampel87(k87[1])],
+      ["grün: kaum Regen", "rot: Böen 65 km/h, 80 % Regen"]);
+    w.eval("daten.einstellungen.wetter.ampel.gelbTemperatur = -3");
+    k87 = karten87("n6d");
+    gleich("… mit geänderten Ampel-Grenzen (Frost erst unter −3 °C) passt die Farbe nicht mehr: nur „gelb“", ampel87(k87[0]), "gelb");
+    // Geänderte Zahl der Wegpunkte: Namen „Teilstrecke n“ (Rückfahrt mit den Nummern der Hinfahrt)
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: einst87([BRUECKE]), eintraege: [AE("n6a", "2026-11-09", 34, EW(hin87, rueck87))] });
+    k87 = karten87("n6a");
+    gleich("Andere Zahl der Wegpunkte: „Teilstrecke 1 … 4“, Rückfahrt „Teilstrecke 4, 3, 1“ (Nummern der Hinfahrt)",
+      [teile87(k87[0]).map(t => t[0]), teile87(k87[1]).map(t => t[0])], [["Teilstrecke 1", "Teilstrecke 2", "Teilstrecke 3", "Teilstrecke 4"], ["Teilstrecke 4", "Teilstrecke 3", "Teilstrecke 1"]]);
+    w.fensterSchliessen();
+    // Ohne Arbeitsort (keine Teilstrecken in den Einstellungen): ebenso „Teilstrecke n“
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: { fahrtage: [1, 2, 5], wetter: Object.assign(wetterEinst(), { arbeitsort: null }) }, eintraege: [AE("n6a", "2026-11-09", 34, EW(hin87, rueck87))] });
+    gleich("Ohne Arbeitsort: „Teilstrecke 1 …“", teile87(karten87("n6a")[0]).map(t => t[0]), ["Teilstrecke 1", "Teilstrecke 2", "Teilstrecke 3", "Teilstrecke 4"]);
+    w.fensterSchliessen();
+    // Darstellung auf 375 pt (hell bzw. dunkel nach dem Farbschema des Laufs): nichts ragt über den Rand
+    setze7({ fahrrad: F("2026-01-01", 0), einstellungen: einst87(), eintraege: [AE("n6a", "2026-11-09", 34, EW(hin87, rueck87))] });
+    const rahmen87 = { width: w.frameElement.style.width, height: w.frameElement.style.height };
+    Object.assign(w.frameElement.style, { width: "375px", height: "812px" });
+    k87 = karten87("n6a");
+    const fenster87 = w.document.getElementById("fenster");
+    const rand87 = fenster87.getBoundingClientRect();
+    gleich("375 pt: Fenster ohne waagerechtes Scrollen, Karten, Pfeile und Bereiche innerhalb des Fensters, Pfeile sichtbar (Farbe gesetzt)",
+      [fenster87.scrollWidth <= fenster87.clientWidth + 1, k87.every(k => { const r = k.getBoundingClientRect(); return r.left >= rand87.left && r.right <= rand87.right + 0.5; }),
+        [...w.document.querySelectorAll("#fensterinhalt .wind-pfeil")].every(p => { const r = p.getBoundingClientRect(); return r.width > 0 && r.right <= rand87.right; }),
+        [...w.document.querySelectorAll("#fensterinhalt .wind-pfeil path")].every(p => w.getComputedStyle(p).stroke !== "none")],
+      [true, true, true, true]);
+    w.fensterSchliessen();
+    Object.assign(w.frameElement.style, rahmen87);
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");
   } catch (e) {
     zeile(false, "Unerwarteter Fehler: " + e.message, e.stack);
