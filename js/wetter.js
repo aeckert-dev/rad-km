@@ -896,6 +896,12 @@ function fahrtenWetter(orteDaten, datum, quelle, stand, berechnet = Date.now(), 
   const hin = fahrt("hinfahrt"), rueck = fahrt("rueckfahrt");
   return hin || rueck ? { quelle, stand: new Date(stand).toISOString(), hin, rueck } : null;
 }
+// Felder einer gespeicherten Fahrt, die nur aus dem Wetter und dem Zeitfenster
+// kommen (ab 5i, B22): Beim Nachpflegen der Abfahrt nach Beginn der Fahrt werden
+// nur sie neu berechnet; Stufe (kleidung), empfehlung, regenkleidung, grundlage,
+// empfohlenAm und die Rückmeldung bleiben, wie man tatsächlich angezogen war.
+const WETTERWERTE_FAHRT = ["temperatur", "gefuehlt", "niederschlag", "regenWahrscheinlichkeit", "wind", "boeen", "ampel",
+  "beimFahren", "luftfeuchte", "windRichtung", "windAnteil", "teilstrecken", "geschwindigkeit", "von", "bis", "abfahrt", "geplanteAbfahrt"];
 // Wetter für den Tag "datum" aus der zuletzt geladenen Vorhersage (nur, wenn sie zu
 // Wohn- und Arbeitsort gehört). Ist der weitere Ort aktiv, steht er als letzter Ort
 // in derselben Abfrage; für den Eintrag zählen nur die Orte der Strecke.

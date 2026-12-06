@@ -299,7 +299,13 @@ async function abfahrtZuruecksetzen(art, jetzt = Date.now()) {
 }
 // Ist für heute schon ein Eintrag mit Wetter aus der Vorhersage gespeichert, fragt
 // die App, ob das Wetter dieser Fahrt für das neue Zeitfenster neu berechnet wird.
-// Die Rückmeldung zur Kleidung bleibt; ohne Zustimmung bleibt alles, wie es ist.
+// Ab 5i (B22) je Fahrt: Liegt der Beginn des neuen Zeitfensters noch in der
+// Zukunft, wird alles neu berechnet, auch Stufe und Empfehlung. Sonst (die Abfahrt
+// wird nach der Fahrt nachgepflegt) nur die Wetterwerte und das Zeitfenster
+// (WETTERWERTE_FAHRT); Stufe, Empfehlung, Regenkleidung, Grundlage, empfohlenAm und
+// Rückmeldung bleiben. Die Rückmeldung (mit Bereichen und Kommentar) bleibt immer;
+// ohne Zustimmung bleibt alles, wie es ist. „Rückgängig“ nimmt den ganzen Eintrag
+// zurück, die verschobene Abfahrt (nur auf dem Gerät) bleibt.
 async function eintragWetterNachVerschiebung(art, datum, jetzt = Date.now()) {
   const e = eintragAm(datum), k = art === "hinfahrt" ? "hin" : "rueck";
   if (!e || !mitWetter(e) || !e.wetter || e.wetter.quelle !== "vorhersage") return false;
@@ -307,15 +313,18 @@ async function eintragWetterNachVerschiebung(art, datum, jetzt = Date.now()) {
   if (!z) return false;
   const alt = e.wetter[k];
   if (alt && alt.von === z.von && alt.bis === z.bis && alt.abfahrt === z.abfahrt) return false;
+  const nachpflegen = !!alt && jetzt >= zeitpunktAm(datum, minutenAus(z.von));
   if (!await frage("Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der " + FAHRT_NAME[art] + " für die neue Zeit (" + z.von + "–" + z.bis +
-    ") neu berechnen?<br><br>Deine Rückmeldung zur Kleidung bleibt.", "Neu berechnen", "Nein")) return false;
+    ") neu berechnen?<br><br>" + (nachpflegen ? "Deine Kleidungsempfehlung und Rückmeldung bleiben." : "Die Kleidungsempfehlung wird für die neue Zeit neu berechnet. Deine Rückmeldung bleibt."),
+    "Neu berechnen", "Nein")) return false;
   mitRueckgaengig(() => {
-    const x = daten.eintraege.find(y => y.id === e.id);
-    // Die Rückmeldung bleibt, ab 5f mit Bereichen und Kommentar
-    const a = x.wetter[k];
-    x.wetter = Object.assign({}, x.wetter, { stand: neu.stand, [k]: Object.assign({}, z, a ? { rueckmeldung: a.rueckmeldung, rueckmeldungBereiche: a.rueckmeldungBereiche,
-      rueckmeldungKommentar: a.rueckmeldungKommentar } : {}) });
-  }, "Gespeichertes Wetter der " + FAHRT_NAME[art] + " neu berechnet", () => {});
+    const x = daten.eintraege.find(y => y.id === e.id), a = x.wetter[k];
+    const fahrt = nachpflegen
+      ? Object.assign({}, a, Object.fromEntries(WETTERWERTE_FAHRT.map(f => [f, z[f]])))
+      // Die Rückmeldung bleibt, ab 5f mit Bereichen und Kommentar
+      : Object.assign({}, z, a ? { rueckmeldung: a.rueckmeldung, rueckmeldungBereiche: a.rueckmeldungBereiche, rueckmeldungKommentar: a.rueckmeldungKommentar } : {});
+    x.wetter = Object.assign({}, x.wetter, { stand: neu.stand, [k]: fahrt });
+  }, nachpflegen ? "Wetterwerte der " + FAHRT_NAME[art] + " neu berechnet, Empfehlung bleibt" : "Gespeichertes Wetter der " + FAHRT_NAME[art] + " neu berechnet", () => {});
   return true;
 }
 

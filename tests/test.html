@@ -5710,7 +5710,7 @@ async function start() {
     await w.abfahrtUebernehmen();
     gleich("Andere Zeit 17:00 bei gespeichertem Eintrag: Rückfrage; „Nein“ lässt den Eintrag, wie er ist",
       [fragen75, localStorage.getItem(TEST_SCHLUESSEL) === vorFrage75, JSON.parse(localStorage.getItem(ABW)).rueckfahrt],
-      [["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (17:00–18:00) neu berechnen? Deine Rückmeldung zur Kleidung bleibt."],
+      [["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (17:00–18:00) neu berechnen? Die Kleidungsempfehlung wird für die neue Zeit neu berechnet. Deine Rückmeldung bleibt."],
         true, "17:00"]);
     antwort75 = true;
     w.abfahrtFormular("rueckfahrt", T75);
@@ -6497,6 +6497,98 @@ async function start() {
       [1, true, true, true]);
     w.fensterSchliessen();
     Object.assign(w.frameElement.style, rahmen85);
+
+    // -------------------------------------------------------------
+    // 86. Nachpflegen nach der Fahrt: Empfehlung bleibt (B22, Release 5i)
+    // -------------------------------------------------------------
+    abschnitt("86. Neu berechnen nach „Abfahrt heute ändern“ (B22): vor der Fahrt alles neu, nach Beginn der Fahrt nur die Wetterwerte; Rückfragen, „Rückgängig“, Zählung");
+    localStorage.removeItem(ABW);
+    w.eval("wetterWahl = null");
+    wetterDaten();
+    // Geplante Rückfahrt 16:00–17:00 mild (im Stehen 9 °C), ab 18:00 kalt (im Stehen −5 °C, 0 °C) mit Regen
+    let om86 = ruhig();
+    om86 = aendern(om86, "apparent_temperature", D, "18:00", "20:00", -5);
+    om86 = aendern(om86, "temperature_2m", D, "18:00", "20:00", 0);
+    om86 = aendern(om86, "precipitation_probability", D, "18:00", "20:00", 80);
+    await laden(om86, undefined, zeit(D, "15:00"));
+    const fragen86 = [];
+    w.frage = async text => { fragen86.push(ohneTags(text)); return true; };
+    const re86 = () => w.eval("eintragAm('" + D + "').wetter.rueck");
+    const BLEIBT86 = ["kleidung", "empfehlung", "regenkleidung", "grundlage", "empfohlenAm", "rueckmeldung", "rueckmeldungBereiche", "rueckmeldungKommentar"];
+    const teil86 = (f, felder) => Object.fromEntries(felder.map(k => [k, f[k]]));
+    // Eintrag mit Wetter zur geplanten Zeit (gespeichert um 15:00), danach die Rückmeldung zur Kleidung
+    const eintrag86 = () => {
+      const echt = w.Date.now;
+      w.Date.now = () => zeit(D, "15:00");
+      const e = { id: "e86", datum: D, km: 14.2, vorlage: null, notiz: "", typ: "tag", arbeitsweg: true, wetter: null };
+      w.eintragWetterSetzen(e);
+      w.Date.now = echt;
+      Object.assign(e.wetter.rueck, { rueckmeldung: "zu-kalt", rueckmeldungBereiche: { haende: "zu-kalt" }, rueckmeldungKommentar: "Handschuhe vergessen" });
+      w.eval("daten.eintraege = daten.eintraege.filter(e => e.id !== 'e86'); daten.eintraege.push(" + JSON.stringify(e) + "); speichern()");
+      return kopie(e.wetter.rueck);
+    };
+    const plan86 = eintrag86();
+    gleich("Ausgangslage: gespeichert für 16:00–17:00, Stufe für im Stehen 9 °C, Rückmeldung „zu kalt“ (Hände) mit Kommentar",
+      [plan86.von, plan86.gefuehlt, plan86.rueckmeldung, plan86.rueckmeldungBereiche], ["16:00", 9, "zu-kalt", { haende: "zu-kalt" }]);
+    // a) Vor der Fahrt (15:00) auf 18:00 verschoben: alles neu
+    let vorher86 = localStorage.getItem(TEST_SCHLUESSEL);
+    w.abfahrtFormular("rueckfahrt", zeit(D, "15:30"));
+    stelleAb("18:00");
+    await w.abfahrtUebernehmen();
+    const vor86 = re86();
+    gleich("Vor der Fahrt (15:30 → Abfahrt 18:00): Rückfrage „Die Kleidungsempfehlung wird … neu berechnet. Deine Rückmeldung bleibt.“",
+      fragen86, ["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (18:00–19:00) neu berechnen? " +
+        "Die Kleidungsempfehlung wird für die neue Zeit neu berechnet. Deine Rückmeldung bleibt."]);
+    gleich("… Stufe, Empfehlung und Regenkleidung neu (kalt, Regen), empfohlenAm 15:30, Wetterwerte und Zeitfenster neu; die Rückmeldung bleibt; Meldung mit „Rückgängig“",
+      [vor86.kleidung !== plan86.kleidung, JSON.stringify(vor86.empfehlung) !== JSON.stringify(plan86.empfehlung), vor86.regenkleidung, vor86.empfohlenAm === new Date(zeit(D, "15:30")).toISOString(),
+        [vor86.gefuehlt, vor86.temperatur, vor86.regenWahrscheinlichkeit], zeitVon(vor86), teil86(vor86, ["rueckmeldung", "rueckmeldungBereiche", "rueckmeldungKommentar"]), toast()],
+      [true, true, true, true, [-5, 0, 80], ["18:00", "19:00", "18:00", "16:00"],
+        { rueckmeldung: "zu-kalt", rueckmeldungBereiche: { haende: "zu-kalt" }, rueckmeldungKommentar: "Handschuhe vergessen" }, ["Gespeichertes Wetter der Rückfahrt neu berechnet", true]]);
+    w.rueckgaengig();
+    gleich("„Rückgängig“ nimmt den Eintrag vollständig zurück (Daten gleich wie vorher); die verschobene Abfahrt bleibt",
+      [localStorage.getItem(TEST_SCHLUESSEL) === vorher86, JSON.parse(localStorage.getItem(ABW)).rueckfahrt], [true, "18:00"]);
+    // b) Nachpflegen nach der Fahrt (19:30): doch erst um 18:00 losgefahren
+    localStorage.removeItem(ABW);
+    fragen86.length = 0;
+    eintrag86();
+    const zaehlung86 = kopie(w.rueckmeldungenSeitAenderung());
+    vorher86 = localStorage.getItem(TEST_SCHLUESSEL);
+    w.abfahrtFormular("rueckfahrt", zeit(D, "19:30"));
+    stelleAb("18:00");
+    await w.abfahrtUebernehmen();
+    const nach86 = re86();
+    gleich("Nachpflegen (19:30 → Abfahrt 18:00): Rückfrage „Deine Kleidungsempfehlung und Rückmeldung bleiben.“", fragen86,
+      ["Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der Rückfahrt für die neue Zeit (18:00–19:00) neu berechnen? Deine Kleidungsempfehlung und Rückmeldung bleiben."]);
+    gleich("… Stufe, Empfehlung, Regenkleidung, Grundlage, empfohlenAm und Rückmeldung (mit Bereichen und Kommentar) unverändert",
+      teil86(nach86, BLEIBT86), teil86(plan86, BLEIBT86));
+    gleich("… die Wetterwerte und das Zeitfenster sind neu (im Stehen −5 °C, 0 °C, Regen 80 %, 18:00–19:00 statt 16:00)",
+      [[nach86.gefuehlt, nach86.temperatur, nach86.regenWahrscheinlichkeit, nach86.ampel], zeitVon(nach86), nach86.beimFahren !== plan86.beimFahren,
+        Object.keys(nach86).filter(k => !BLEIBT86.includes(k)).every(k => w.eval("WETTERWERTE_FAHRT").includes(k)), toast()],
+      [[-5, 0, 80, "gelb"], ["18:00", "19:00", "18:00", "16:00"], true, true, ["Wetterwerte der Rückfahrt neu berechnet, Empfehlung bleibt", true]]);
+    gleich("… die Zählung der Rückmeldungen je Stufe (rueckmeldungenSeitAenderung) ist unverändert", kopie(w.rueckmeldungenSeitAenderung()), zaehlung86);
+    w.rueckgaengig();
+    gleich("„Rückgängig“ nimmt auch das Nachpflegen vollständig zurück", localStorage.getItem(TEST_SCHLUESSEL) === vorher86, true);
+    // Grenze: Beginn des neuen Zeitfensters genau jetzt = die Fahrt hat begonnen
+    const grenze86 = async (uhr) => {
+      localStorage.removeItem(ABW);
+      eintrag86();
+      fragen86.length = 0;
+      localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: null, rueckfahrt: "18:00" }));
+      await w.eintragWetterNachVerschiebung("rueckfahrt", D, zeit(D, uhr));
+      return [fragen86[0].endsWith("Deine Kleidungsempfehlung und Rückmeldung bleiben."), re86().kleidung === plan86.kleidung];
+    };
+    gleich("Grenze: um 17:59 (Beginn 18:00 in der Zukunft) alles neu, um 18:00 schon Nachpflegen", [await grenze86("17:59"), await grenze86("18:00")], [[false, false], [true, true]]);
+    // „Nein“: nichts ändert sich
+    localStorage.removeItem(ABW);
+    eintrag86();
+    vorher86 = localStorage.getItem(TEST_SCHLUESSEL);
+    w.frage = async () => false;
+    localStorage.setItem(ABW, JSON.stringify({ datum: D, hinfahrt: null, rueckfahrt: "18:00" }));
+    gleich("„Nein“: der Eintrag bleibt, wie er ist", [await w.eintragWetterNachVerschiebung("rueckfahrt", D, zeit(D, "19:30")), localStorage.getItem(TEST_SCHLUESSEL) === vorher86], [false, true]);
+    w.frage = async () => true;
+    localStorage.removeItem(ABW);
+    w.eval("daten.eintraege = daten.eintraege.filter(e => e.id !== 'e86'); speichern()");
+    wetterLeeren();
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");
   } catch (e) {
     zeile(false, "Unerwarteter Fehler: " + e.message, e.stack);
