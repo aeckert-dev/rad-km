@@ -6596,8 +6596,8 @@ async function start() {
     // 87. Vergangene Fahrten wie die Fahrt-Karte (N6, Release 5i)
     // -------------------------------------------------------------
     abschnitt("87. Eintragsansicht wie die Fahrt-Karte (N6): Kopf, Ampel mit Begründung, Werte, Kleidung je Bereich, Wind mit Pfeilen je Teilstrecke, alte Einträge, geänderte Wegpunkte, 375 pt");
-    const HOF = { name: "Hof", lat: 51.08, lon: 10.17 };
-    const einst87 = (wegpunkte = [BRUECKE, ORTSMITTE, HOF]) => ({ fahrtage: [1, 2, 5], wetter: wetterEinst({ wegpunkte, windTeilstrecken: wegpunkte.map(() => true).concat(true) }) });
+    const WALDRAND = { name: "Waldrand", lat: 51.08, lon: 10.17 };
+    const einst87 = (wegpunkte = [BRUECKE, ORTSMITTE, WALDRAND]) => ({ fahrtage: [1, 2, 5], wetter: wetterEinst({ wegpunkte, windTeilstrecken: wegpunkte.map(() => true).concat(true) }) });
     // Teilstrecke wie gespeichert (kältester Schritt): Kurs der Fahrt, Wind (km/h) und Richtung, aus der er weht
     const TS = (kurs, wind, richtung, zaehlt = true) => ({ laenge: 3.5, kurs, zaehlt, wind, richtung, luftstrom: 20, beimFahren: 1 });
     const BEREICHE87 = { kopf: "Stirnband", hals: "", haende: "Handschuhe", oberkoerper: "Jacke, Pullover", beine: "lange Hose", fuesse: "" };
@@ -6640,20 +6640,20 @@ async function start() {
       ["🧭 Wind 8 km/h aus Südost (schwach), Böen bis 22 km/h", [
         ["Musterdorf → Brücke", ["wind-pfeil gegen", "rotate(180 12 12)", "Gegenwind 14 km/h"]],
         ["Brücke → Ortsmitte", ["wind-pfeil seite", "rotate(270 12 12)", "von rechts 12 km/h"]],
-        ["Ortsmitte → Hof", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 20 km/h"]],
-        ["Hof → Beispielstadt", "windstill"]]]);
+        ["Ortsmitte → Waldrand", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 20 km/h"]],
+        ["Waldrand → Beispielstadt", "windstill"]]]);
     wahr("Rückfahrt: Kopf mit Zeitfenster und „⏰ Abfahrt 17:15 statt 16:00“, Ampel „grün: trocken“, fett „im Stehen“",
       text87(k87[1]).startsWith("Rückfahrt 17:15–18:15 ⏰ Abfahrt 17:15 statt 16:00 grün: trocken 3 °C · Regen 0 %, 0 mm 👕 Kleidung im Stehen 0 °C · beim Fahren 2 °C (wechselnd) bei 22 km/h , Stufe nach im Stehen") &&
       k87[1].querySelector(".klein strong").textContent === "im Stehen 0 °C" && !k87[1].querySelector(".verschoben button"), text87(k87[1]));
     gleich("Wind Rückfahrt: umgekehrte Reihenfolge und Namen wie in der Karte; die Teilstrecke, die nicht zählt, entfällt; von links (nach rechts), schwach",
       teile87(k87[1]), [
-        ["Beispielstadt → Hof", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 25 km/h"]],
-        ["Hof → Ortsmitte", ["wind-pfeil seite", "rotate(90 12 12)", "von links 15 km/h"]],
+        ["Beispielstadt → Waldrand", ["wind-pfeil ruecken", "rotate(0 12 12)", "Rückenwind 25 km/h"]],
+        ["Waldrand → Ortsmitte", ["wind-pfeil seite", "rotate(90 12 12)", "von links 15 km/h"]],
         ["Brücke → Musterdorf", ["wind-pfeil gegen schwach", "rotate(180 12 12)", "Gegenwind 8 km/h, schwach"]]]);
     gleich("Dieselbe Logik wie windRelativ (Mittel der Fahrt in der Karte; gespeichert ist der kälteste Schritt)",
       w.windGespeichert(rueck87, true).teile.map(t => [t.text, t.farbe, t.drehung]), [[25, 90, 270], [15, 270, 180], [8, 180, 180]].map(([v, kurs, r]) => { const x = w.windRelativ([{ v, r }], kurs); return [x.text, x.farbe, x.drehung]; }));
     wahr("Quelle und Stand unten wie bisher; keine Zeitleiste, keine beste Abfahrt, keine Warnungen",
-      ohneTags(fensterInhaltHtml()).includes("Aus der Vorhersage (Open-Meteo), Stand 20.10.2026, 07:00 Uhr. Die Ampel berücksichtigt hier nur die Wetterwerte, keine amtlichen Warnungen.") &&
+      ohneTags(fensterInhaltHtml()).includes("Aus der Vorhersage (Open-Meteo), Stand " + w.zeitpunktText("2026-10-20T05:00:00.000Z") + ". Die Ampel berücksichtigt hier nur die Wetterwerte, keine amtlichen Warnungen.") &&
       !w.document.querySelector("#fensterinhalt .zeitleiste, #fensterinhalt .abfahrt, #fensterinhalt .warnung"), ohneTags(fensterInhaltHtml()));
     k87 = karten87("n6b");
     gleich("Fahrt ohne gespeicherte Teilstrecken: nur die erste Windzeile; Rückfahrt „ohne Wetter“",

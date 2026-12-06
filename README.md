@@ -10,8 +10,8 @@ ist für das iPhone optimiert.
   Dunkelheit und Wind je Hin- und Rückfahrt (mit Himmelsrichtung und Böen, je
   Teilstrecke als farbiger Pfeil relativ zur Fahrtrichtung), immer für den
   **nächsten Fahrtag** (bis zum Vortag 17:00 als „vorläufig“); nach der Fahrt
-  bleibt „Heute“ bis Mitternacht abrufbar, und mit „Heute später los …“ rechnet
-  die App für eine spätere Abfahrt
+  bleibt „Heute“ bis Mitternacht abrufbar, und mit „Abfahrt heute ändern …“
+  rechnet die App für eine frühere oder spätere Abfahrt (auch nachträglich)
 - Bis zu 3 Wegpunkte: Wind je Teilstrecke, Temperatur, Regen und Warnungen auch
   unterwegs; Orte mit 4 Nachkommastellen (ca. 10 m), auf Wunsch in Apple Karten
   gezeigt; Ortssuche mit Vorschlägen beim Tippen, Koordinaten und Links aus
@@ -24,7 +24,7 @@ ist für das iPhone optimiert.
   zu kalt / zu warm, mit Kommentar) zählt je Stufe und Bereich ab der letzten
   Änderung der Stufe (mit Änderungsprotokoll und Hinweis „Stufe bearbeiten“)
 - Wetter jeder Fahrt zur Arbeit beim Eintrag gespeichert, auf Wunsch auch
-  nachträglich; Statistik „km bei Regen“, „Tage unter 0 °C“ und Ampelverteilung
+  nachträglich, und im Eintrag dargestellt wie die Fahrt-Karte (seit 5i); Statistik „km bei Regen“, „Tage unter 0 °C“ und Ampelverteilung
 - Aktueller Kilometerstand und Summen für heute, diese Woche, diesen Monat, dieses Jahr
 - Jahresprognose, Jahresziel und Kilometerstand-Prognose für ein beliebiges Datum
 - Statistik: km pro Monat im Vergleich zum Vorjahr, Radtage, Arbeitstage mit
@@ -82,7 +82,8 @@ Das bedeutet:
   Orts) liegen unter `radkm-letzte-orte`. Sie gehören nicht zu deinen Daten und
   nicht zur Sicherung; die Orte selbst stehen in den Einstellungen und damit in
   der Sicherung.
-- Eine verschobene Abfahrt von heute („Heute später los …“, seit 5e) liegt unter
+- Eine verschobene Abfahrt von heute („Abfahrt heute ändern …“, seit 5e; bis 5h
+  „Heute später los …“) liegt unter
   `radkm-heute-abfahrt`, z. B. `{ "datum": "2026-11-23", "hinfahrt": null,
   "rueckfahrt": "18:30" }`. Sie gilt nur an diesem Tag, gehört nicht zu deinen
   Daten und nicht zur Sicherung und wird beim ersten Start an einem anderen Tag
@@ -176,7 +177,7 @@ brauchst; Verlauf und Einstellungen kommen weiter unten bzw. auf eigene Seiten.
 | Reiter | Inhalt (von oben nach unten) |
 |---|---|
 | 🚲 **Übersicht** | Hinweise (z. B. „Datensicherung fällig“), Wetter-Kachel mit der Ampel, **Heute erfassen** mit den Fahrtagen ohne Eintrag, Kilometerstand mit nächster Wartung und offenen Mängeln, Summen, Jahr (Jahresziel, Prognose), Einträge dieser Woche, Datensicherung in einer Zeile |
-| 🌦️ **Wetter** | nach der Fahrt der Umschalter „Heute \| Nächster“ (mit aktivem weiterem Ort dazu der Ort); Ampel, Kleidung, Wind und Abfahrtszeit für Hin- und Rückfahrt des nächsten Fahrtags, „Heute später los …“, amtliche Warnungen; unten der Weg zu den Wetter-Einstellungen |
+| 🌦️ **Wetter** | nach der Fahrt der Umschalter „Heute \| Nächster“ (mit aktivem weiterem Ort dazu der Ort); Ampel, Kleidung, Wind und Abfahrtszeit für Hin- und Rückfahrt des nächsten Fahrtags, „Abfahrt heute ändern …“, amtliche Warnungen; unten der Weg zu den Wetter-Einstellungen |
 | 🔧 **Wartung** | oben „+ Mangel“, „+ Reparatur“, „+ Eigenleistung“; darunter umschaltbar **Aktuell** (Mängel ohne Auftrag, offene Aufträge, Aufgaben) und **Verlauf** (erledigte Aufträge und Mängel) |
 | 📊 **Fahrten** (bis 5a.1 „Statistik“) | umschaltbar **Einträge** (alle Einträge, zusammengefasst; darunter seit 5g die **Abwesenheiten**) und **Statistik** (Diagramm, Kennzahlen, Jahresziele, Wetter auf dem Arbeitsweg) |
 | ⚙️ **Einstellungen** | Hauptseite mit Abschnitten; die Zeilen mit „›“ öffnen eine eigene Seite (zurück mit „‹ Einstellungen“ oder erneutem Antippen des Reiters) |
@@ -311,7 +312,7 @@ Datensicherung. So sind Ampel und Erfassen auch auf einem kleinen iPhone
   Zeile, z. B. „Di 20.10.“ und „Fr 23.10.“. Der heutige Fahrtag kommt ab 18:00
   dazu (Zeile „heute“), solange der Schalter „Hinweis schon am selben Tag“ an
   ist; Schalter und Uhrzeit stehen unter Einstellungen → Fahrtage und Hinweis.
-  Ist die Abfahrt heute verschoben („Heute später los …“, seit 5e), kommt der
+  Ist die Abfahrt heute verschoben („Abfahrt heute ändern …“, seit 5e), kommt der
   Hinweis frühestens nach dem Ende der verschobenen Fahrt (zur späteren der
   beiden Uhrzeiten; eingestellt 17:00, Rückfahrt bis 19:30 → ab 19:30). Jeder Tag
   steht nur einmal da. Je Tag gibt es zwei Schaltflächen:
@@ -339,7 +340,8 @@ Datensicherung. So sind Ampel und Erfassen auch auf einem kleinen iPhone
   30 Tage zurück, steht zusätzlich oben der Hinweis „Datensicherung fällig“.
 - **Liste aller Einträge** (Reiter Fahrten → Einträge): die neuesten zuerst,
   abgeschlossene Zeiträume zusammengefasst (siehe unten), darunter
-  „+ Eintrag“. Antippen eines Eintrags öffnet die Detailansicht.
+  „+ Eintrag“. Antippen eines Eintrags öffnet die Detailansicht (seit 5i mit
+  dem gespeicherten Wetter wie die Fahrt-Karte, siehe „Wetter“).
 - **Markierungen in der Liste:**
   - Importierte Wochensummen tragen das Abzeichen **Woche**.
   - Einträge mit 0 km erscheinen grau als **keine Fahrt**.
@@ -519,23 +521,39 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
   - Ein Tipp gilt, bis sich die Voreinstellung ändert (2 Stunden nach der
     Rückfahrt, um 00:00) oder die App neu startet.
   - Die Übersicht wechselt direkt nach dem Ende der Fahrt zum nächsten Fahrtag.
-- **Heute später los …** (seit 5e): Knopf in den Karten von Hin- und Rückfahrt
-  von heute, solange die Fahrt nicht vorbei ist, und in der aufgeklappten Karte
-  auch danach (falls du doch später fährst).
-  - Es öffnet sich ein Fenster von unten mit dem Feld **Abfahrt** und der
-    Schnellwahl **+30 min, +1 h, +1,5 h, +2 h**. Die Tasten rechnen immer von der
-    geplanten Abfahrt aus (übliche Abfahrt, ohne sie der Beginn des Zeitraums)
-    und addieren nicht auf: Zweimal „+1 h“ bleibt 17:00 bei geplant 16:00. Die
-    gewählte Taste ist hervorgehoben. Die Uhrzeit lässt sich auch von Hand
-    wählen (auch früher). Darunter die **Vorschau** der Ampel für die neue Zeit.
+- **Abfahrt heute ändern …** (seit 5i, B21; 5e–5h „Heute später los …“): Knopf
+  in den Karten von Hin- und Rückfahrt von heute, solange die Fahrt nicht vorbei
+  ist, und in der aufgeklappten Karte auch danach (zum Nachpflegen, wenn du
+  früher oder später gefahren bist).
+  - Es öffnet sich ein Fenster von unten, „Rückfahrt: Abfahrt heute“. Oben
+    steht groß die gewählte Abfahrt und darunter die Abweichung vom Plan, z. B.
+    **17:15** und „+1 h 15 min“, „−30 min“ oder „wie geplant“. VoiceOver sagt
+    jede Änderung an („Abfahrt 17:15, 1 Stunde 15 Minuten später als geplant.
+    Ampel grün.“).
+  - Darunter vier Tasten **−1 h, −15 min, +15 min, +1 h**. Jeder Druck
+    verschiebt die gewählte Abfahrt um diesen Betrag; die Schritte addieren
+    sich (+1 h, +15 min → 17:15; dann −15 min → 17:00). Eine freie Zeiteingabe
+    gibt es nicht mehr. **Wie geplant (16:00)** setzt die Auswahl im Fenster auf
+    die geplante Abfahrt zurück (übliche Abfahrt, ohne sie der Beginn des
+    Zeitraums); ausgegraut, solange die Auswahl dem Plan entspricht.
+  - Darunter die **Vorschau** von Zeitfenster und Ampel; sie folgt jedem Tipp.
   - Die Dauer bleibt: Der Zeitraum verschiebt sich um denselben Betrag
-    (16:00–17:00, Abfahrt 18:30 statt 16:00 → 18:30–19:30). Die Fahrt muss vor
-    Mitternacht enden, und die Hinfahrt muss vor der (ggf. verschobenen)
-    Rückfahrt enden; sonst steht ein Hinweis da.
-  - **Übernehmen:** Ampel, Kleidung („gefühlt beim Fahren“), Wind, Sonne und
+    (16:00–17:00, Abfahrt 18:30 statt 16:00 → 18:30–19:30).
+  - **Grenzen:** Die Fahrt beginnt frühestens um 00:00 und endet spätestens um
+    23:59 (bei 16:00–17:00 ist 22:45 die späteste Abfahrt mit den Tasten), und
+    die Hinfahrt endet vor dem Beginn der (ggf. verschobenen) Rückfahrt. Eine
+    Taste, deren Druck über eine Grenze führen würde, ist ausgegraut; der Grund
+    steht darunter (z. B. „Früher geht nicht: Die Rückfahrt kann erst nach dem
+    Ende der Hinfahrt (07:00) beginnen.“) und wird von VoiceOver zur Taste
+    vorgelesen. Ebenso „Wie geplant“, wenn die andere Fahrt so verschoben ist,
+    dass der Plan nicht mehr passt. Eine Abfahrt in der Vergangenheit ist
+    erlaubt (Nachpflegen nach der Fahrt).
+  - **Übernehmen:** Meldung z. B. „Rückfahrt heute ab 17:15 statt 16:00“ (früher
+    ebenso: „… ab 15:30 statt 16:00“). Ampel, Kleidung, Wind, Sonne und
     Abfahrtsfenster rechnen für das neue Zeitfenster. In der Karte steht unter
-    dem Titel **„⏰ Abfahrt heute 18:30 statt 16:00 · zurücksetzen“**, unten
-    **„Andere Zeit …“**. Zurück zur Planung geht es nur über „zurücksetzen“.
+    dem Titel **„⏰ Abfahrt heute 17:15 statt 16:00 · zurücksetzen“**. Zurück
+    zur Planung geht es über „zurücksetzen“ oder im Fenster mit „Wie geplant“
+    und „Übernehmen“. **Abbrechen** lässt alles, wie es war.
   - Das verschobene Ende gilt überall, wo das Ende der Fahrt zählt: Übersicht,
     nächster Fahrtag, Umschalter, 2-Stunden-Regel, „Wie war die Kleidung?“ und
     der Hinweis auf einen fehlenden Eintrag.
@@ -546,8 +564,22 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
     gespeichert, mit der tatsächlichen und der geplanten Abfahrt. Ist der
     Eintrag schon gespeichert, fragt die App nach dem Übernehmen (und nach
     „zurücksetzen“), ob das gespeicherte Wetter dieser Fahrt für die neue Zeit
-    neu berechnet werden soll; deine Rückmeldung zur Kleidung bleibt (mit
-    „Rückgängig“). Ohne Zustimmung bleibt der Eintrag, wie er ist.
+    neu berechnet werden soll (seit 5i, B22, je Fahrt):
+    - **Vor der Fahrt** (der Beginn des neuen Zeitfensters liegt noch in der
+      Zukunft): „… Die Kleidungsempfehlung wird für die neue Zeit neu
+      berechnet. Deine Rückmeldung bleibt.“ – alles wird neu berechnet, auch
+      Stufe und Empfehlung.
+    - **Nachpflegen** (die Fahrt hat schon begonnen): „… Deine
+      Kleidungsempfehlung und Rückmeldung bleiben.“ – neu sind nur die
+      Wetterwerte (Temperatur, im Stehen, Regen, Wind, Böen, Ampel, beim
+      Fahren, Luftfeuchte, Windrichtung, Windanteil, Teilstrecken,
+      Geschwindigkeit) und das Zeitfenster mit Abfahrt. Stufe, Empfehlung,
+      Regenkleidung, Grundlage, Zeitpunkt der Empfehlung und Rückmeldung
+      bleiben, so steht die Rückmeldung weiter bei der Stufe, nach der du
+      angezogen warst, und die Zählung je Stufe ändert sich nicht.
+    - Danach gibt es „Rückgängig“; es nimmt die Änderung am Eintrag vollständig
+      zurück, die verschobene Abfahrt bleibt. Ohne Zustimmung bleibt der
+      Eintrag, wie er ist. Frühere Einträge lassen sich so nicht ändern.
 - **Gespeichertes Wetter dieser Fahrt ›** (seit 5e): steht in den Karten von
   heute, sobald der Eintrag von heute mit Wetter gespeichert ist, und öffnet ihn
   mit seinem Wetter.
@@ -735,7 +767,7 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
   (höchstens zwei ohne Angabe auf einmal) und in der Detailansicht jedes
   Eintrags mit gespeichertem Wetter. Sie bezieht sich auf die tatsächlich
   empfohlene Kleidung (mit Zwiebelprinzip). Vorbei ist eine Fahrt am Ende ihres
-  gespeicherten Zeitfensters (nach „Heute später los …“ also später).
+  gespeicherten Zeitfensters (nach „Abfahrt heute ändern …“ also ggf. später).
   - **Je Körperbereich** (seit 5g, B18; vorher drei Knöpfe zu warm / passte /
     zu kalt und danach „Wo?“): oben **✓ Alles passte**, darunter sechs Felder
     **Kopf · Hals · Hände · Oberkörper · Beine · Füße** (Reihenfolge wie in den
@@ -845,17 +877,44 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
   Zwiebelprinzip), auch wenn du die Regeln später änderst. Seit 5d kommen dazu
   „beim Fahren“, Luftfeuchte, Windrichtung, die Anteile von Gegen-, Seiten- und
   Rückenwind, die Werte je Teilstrecke, die Fahrgeschwindigkeit, wonach die
-  Stufe gewählt wurde und wann. Die Detailansicht des Eintrags zeigt das
-  Wetter (z. B. „−2 °C · Regen 0 %, 0 mm · Wind 8 km/h · Böen 20 km/h“ und
-  darunter „im Stehen 2 °C · beim Fahren −1 °C (Gegenwind) bei 17 km/h · Stufe
-  nach „beim Fahren““ wie in der Karte; bei Fahrten ohne „beim Fahren“, also
-  von vor 5d, steht „(im Stehen …)“ weiter in der Wertezeile), die Kleidung in
-  einer Zeile und „Wie war die Kleidung?“. Sind
+  Stufe gewählt wurde und wann. Sind
   Wegpunkte festgelegt, zählen deren Werte mit. Seit 5e gilt das tatsächliche
-  Zeitfenster (nach „Heute später los …“ das verschobene), und der Eintrag
-  speichert es mit der Abfahrt; die Detailansicht zeigt z. B. „Rückfahrt
-  18:30–19:30 · Abfahrt 18:30 statt 16:00“. Ist der weitere Ort aktiv, zählen
+  Zeitfenster (nach „Abfahrt heute ändern …“ das verschobene), und der Eintrag
+  speichert es mit der Abfahrt. Ist der weitere Ort aktiv, zählen
   nur die Orte der Strecke.
+  - **Eintragsansicht** (seit 5i, N6): Jede gespeicherte Fahrt sieht aus wie
+    die Fahrt-Karte im Reiter Wetter, aus denselben Bausteinen, aber nur aus
+    den gespeicherten Werten (ohne Netz):
+    - Kopf mit Fahrt und Zeitfenster, ggf. „⏰ Abfahrt 17:15 statt 16:00“.
+    - **Ampel mit Begründung**, aus den gespeicherten Werten mit den
+      aktuellen Ampel-Grenzen nach denselben Regeln wie in der Karte, soweit
+      die Werte gespeichert sind (Böen, Regenwahrscheinlichkeit, Niederschlag,
+      Frost), z. B. „gelb: 70 % Regen“. Warnungen, Gewitter, Glätte und die
+      Regenintensität sind nicht gespeichert; passt die so abgeleitete Farbe
+      nicht zur gespeicherten (z. B. rot wegen Gewitter, oder die Grenzen
+      haben sich geändert), steht nur die Farbe da. Stimmt die Farbe, kann
+      ein nicht gespeicherter Grund in der Begründung fehlen.
+    - Werte (Temperatur, Regen) und „👕 Kleidung“ mit „im Stehen 0 °C ·
+      beim Fahren −4 °C (Gegenwind) bei 22 km/h“; fett ist die Grundlage, nach
+      der die Stufe gewählt wurde (VoiceOver liest „Stufe nach beim Fahren“
+      bzw. „im Stehen“ vor, seit 5i auch in der Karte). Ohne „beim Fahren“
+      (vor 5d): „beim Fahren –“.
+    - Die Kleidung je Körperbereich wie in der Karte (leere Bereiche
+      entfallen), mit „☔ + Regenzeug“, wenn ein Regenzusatz galt; welche
+      Bereiche wegen Regen angepasst waren, ist nicht gespeichert. Bei
+      Einträgen von vor 5d, bei denen alles in einem Feld steht, eine Zeile.
+    - **Wind:** „🧭 Wind 8 km/h aus Südost (schwach), Böen bis 22 km/h“ (ohne
+      gespeicherte Windrichtung ohne „aus …“), darunter je gespeicherter
+      Teilstrecke, die zählt, Name und farbiger Pfeil wie in der Karte. Der
+      Pfeil kommt aus Kurs und Wind der Teilstrecke im kältesten Schritt der
+      Fahrt (so ist es gespeichert), die Karte mittelt über die ganze Fahrt;
+      er kann also leicht abweichen. Die Rückfahrt steht in umgekehrter
+      Reihenfolge. Die Namen kommen aus den aktuellen Wegpunkten, wenn die
+      Zahl der Teilstrecken noch passt, sonst „Teilstrecke 1“, „Teilstrecke
+      2“ … (die Rückfahrt mit den Nummern der Hinfahrt, z. B. „Teilstrecke 3,
+      2, 1“). Fahrten ohne gespeicherte Teilstrecken: nur die erste Zeile.
+    - Darunter „Wie war die Kleidung?“ wie bisher, unten Quelle und Stand.
+      Zeitleiste, beste Abfahrt und amtliche Warnungen gibt es hier nicht.
   - Beim Ändern eines Eintrags bleibt das Wetter bei gleichem Datum; bei
     neuem Datum holt die App es neu aus der Vorhersage, ohne Arbeitsweg
     entfällt es.
@@ -892,7 +951,7 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
   - Ohne übliche Abfahrt: „Beste Abfahrt 15:45: trocken · meiden: 16:45–17:30
     (Gewitter)“.
   - Am selben Tag zählen nur Abfahrten, die noch kommen.
-  - Nach „Heute später los …“ gilt das Fenster um die neue Zeit, z. B.
+  - Nach „Abfahrt heute ändern …“ gilt das Fenster um die neue Zeit, z. B.
     „Abfahrt 18:15 statt 18:30“.
 - **Wind:** In jeder Fahrt-Karte (Hin- und Rückfahrt) steht zuerst
   eine Zeile mit dem mittleren Wind der Fahrzeit, der Himmelsrichtung, aus der er
@@ -962,7 +1021,7 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
   - „🌇 Sonnenuntergang 16:49 · ab 16:49 dunkel“ bzw. „· Fahrt im Dunkeln“.
   - Geprüft wird immer gegen Auf- und Untergang, auch bei ungewöhnlichen
     Fahrzeiten. Es zählen Sonnenauf- und -untergang, keine Dämmerung.
-  - Nach „Heute später los …“ für das neue Zeitfenster.
+  - Nach „Abfahrt heute ändern …“ für das neue Zeitfenster.
   - Die Zeiten kommen mit der Vorhersage von Open-Meteo (Tageswerte
     `sunrise`/`sunset`) und liegen im Zwischenspeicher, also auch ohne Netz.
     Ein Zwischenspeicher aus 5b hat sie noch nicht; dann fehlt die Zeile bis
@@ -1590,9 +1649,9 @@ damaligen Einstellungen):
 
 | Feld | Typ | Bedeutung |
 |---|---|---|
-| `von`, `bis` | Uhrzeit `"HH:MM"` | Zeitfenster, für das das Wetter berechnet wurde (nach „Heute später los …“ das verschobene); nur beide oder keins, `von` vor `bis` |
+| `von`, `bis` | Uhrzeit `"HH:MM"` | Zeitfenster, für das das Wetter berechnet wurde (nach „Abfahrt heute ändern …“ das verschobene); nur beide oder keins, `von` vor `bis` |
 | `abfahrt` | Uhrzeit | tatsächliche Abfahrt; `null` ohne übliche Abfahrt und ohne Verschiebung |
-| `geplanteAbfahrt` | Uhrzeit | nur nach „Heute später los …“: die geplante Abfahrt (übliche Abfahrt, ohne sie der Beginn der Fahrzeit); sonst `null`. Nur zusammen mit `abfahrt` |
+| `geplanteAbfahrt` | Uhrzeit | nur nach „Abfahrt heute ändern …“ (bis 5h „Heute später los …“): die geplante Abfahrt (übliche Abfahrt, ohne sie der Beginn der Fahrzeit); sonst `null`. Nur zusammen mit `abfahrt` |
 
 „Wetter nachtragen“ rechnet mit dem gespeicherten Zeitfenster; ohne es (vor 5e)
 mit der Fahrzeit aus den Einstellungen.
@@ -1611,8 +1670,11 @@ abgeleitete Urteil sein: nur `"zu-kalt"` → `"zu-kalt"`, nur `"zu-warm"` →
 `"passte"`. Ohne Angaben (Rückmeldungen von vor 5g) ist jedes Urteil außer
 `"gemischt"` möglich. Den Kommentar gibt es ab Version 14 bei jedem Urteil, auch
 ohne (in Version 13 nur bei `"zu-warm"` oder `"zu-kalt"`). „Neu berechnen“ nach
-„Heute später los …“ und „Wetter nachtragen“ behalten beides wie die
-Rückmeldung.
+„Abfahrt heute ändern …“ und „Wetter nachtragen“ behalten beides wie die
+Rückmeldung. Seit 5i behält „Neu berechnen“ beim Nachpflegen nach Beginn der
+Fahrt außerdem `kleidung`, `empfehlung`, `regenkleidung`, `grundlage` und
+`empfohlenAm`; neu sind dann nur die Wetterwerte, die Werte „beim Fahren“,
+`geschwindigkeit` und Zeitfenster und Abfahrt.
 
 ### `abwesenheiten[]` (ab Version 14)
 
@@ -2041,6 +2103,17 @@ wählen nach“ setzt die Zählung der Rückmeldungen nicht mehr zurück (B20).
 Gezählt werden die Fahrten, deren Stufe nach der aktuellen Einstellung gewählt
 wurde, ab der letzten Änderung der Stufe; das gilt auch rückwirkend.
 
+**Release 5i** (Datenversion 14, keine Umwandlung): „Abfahrt heute ändern …“
+mit vier Tasten (−1 h, −15 min, +15 min, +1 h, die Schritte addieren sich),
+großer Anzeige der Abfahrt mit Abweichung, „Wie geplant“ und ausgegrauten
+Tasten mit Grund an den Grenzen (B21); beim Nachpflegen der Abfahrt nach der
+Fahrt bleiben Kleidungsempfehlung und Rückmeldung, nur die Wetterwerte werden
+neu berechnet (B22); die Eintragsansicht zeigt jede gespeicherte Fahrt wie die
+Fahrt-Karte, mit Ampel-Begründung, Kleidung je Bereich und Windpfeilen je
+Teilstrecke (N6). Dazu ein Fehler aus 5e: Waren Hin- und Rückfahrt so
+verschoben, dass die Hinfahrt nur zur verschobenen Rückfahrt passte (z. B.
+Rückfahrt 18:00, Hinfahrt 16:30), galt die Verschiebung der Hinfahrt nicht.
+
 ## Tests
 
 `tests/test.html` prüft unter anderem:
@@ -2267,7 +2340,7 @@ wurde, ab der letzten Änderung der Stufe; das gilt auch rückwirkend.
   mehr, ein Tipp bis zum Wechsel der Voreinstellung, Wochenende, weiterer Ort
   aktiv/inaktiv (Beschriftung, Ansicht, Zeile auf der Übersicht, Eintragswetter
   nur aus der Strecke), „vorbei ›“ auf- und zuklappen, Warnungen bei „Heute“,
-- Release 5e, „Heute später los …“ (B14.2): Fenster von unten, Schnellwahl ab
+- Release 5e, „Heute später los …“ (B14.2, seit 5i mit den Tasten aus B21): Fenster von unten, Schnellwahl ab
   der geplanten Abfahrt ohne Aufaddieren (erneuter Tipp, Hervorhebung), Uhrzeit
   von Hand, Vorschau, Grenzen (Ende vor Mitternacht, 22:59; Hinfahrt vor der
   Rückfahrt), „Abbrechen“, „Übernehmen“ nur im Hilfsspeicher, Neuberechnung von
@@ -2340,6 +2413,32 @@ wurde, ab der letzten Änderung der Stufe; das gilt auch rückwirkend.
   (`auchBetroffen`) setzen weiter zurück; Hinweis zur Stufe und Hinweise je
   Bereich bleiben nach dem Umschalten; Meldung nach „Alles passte“ mit dem
   Datum der Änderung der Stufe bzw. „seit 5d“; Feldhinweis und Erklärtext.
+- Release 5i, „Abfahrt heute ändern …“ (B21): Titel, Anzeige „wie geplant“,
+  Tasten kumulativ (+1 h, +15 min → „+1 h 15 min“, dann −15 min), „Wie geplant
+  (16:00)“ aktiv bzw. ausgegraut, früher (15:30, „−30 min“, Meldung), Ansage
+  für VoiceOver in Worten mit Ampel (Live-Region), Beschriftung der Tasten, kein
+  Zeitfeld; Ausgrauen mit Grund (`aria-describedby`) an 00:00 (Hinfahrt 00:15
+  und 00:00, Abfahrt in der Vergangenheit übernommen), 24:00 (22:00 und 22:45)
+  und Hinfahrt vor Rückfahrt in beiden Richtungen; „Wie geplant“ ausgegraut,
+  wenn die andere Fahrt es nicht zulässt (Grund einmal bzw. eigene Zeile);
+  beide Verschiebungen zusammen gültig; „Abbrechen“; 375 pt (vier Tasten in
+  einer Zeile, mind. 44 pt).
+- Release 5i, Nachpflegen (B22): vor der Fahrt (15:30 → 18:00) alles neu
+  (Stufe, Empfehlung, Regenkleidung, `empfohlenAm`), Rückmeldung bleibt;
+  nachgepflegt (19:30 → 18:00) bleiben Stufe, Empfehlung, Regenkleidung,
+  Grundlage, `empfohlenAm` und Rückmeldung mit Bereichen und Kommentar, neu
+  sind nur Wetterwerte und Zeitfenster; beide Rückfragen; „Rückgängig“ in
+  beiden Fällen (Daten gleich wie vorher); Zählung je Stufe unverändert;
+  Grenze 17:59/18:00; „Nein“.
+- Release 5i, Eintragsansicht (N6): Hin- und Rückfahrt mit vier Teilstrecken
+  (Reihenfolge, Namen, Pfeildrehung und Farbe bei Gegen-, Seiten-, Rückenwind,
+  schwach, windstill, Teilstrecke, die nicht zählt), gleiche Logik wie
+  `windRelativ`, ohne Teilstrecken, vor 5d (eine Zeile, ohne Windrichtung),
+  Ampel-Begründung passend (Frost, „kaum Regen“, Böen rot) und nicht passend
+  (rot gespeichert, geänderte Grenzen), geänderte Zahl der Wegpunkte und ohne
+  Arbeitsort („Teilstrecke n“), Kopf mit „⏰ Abfahrt … statt …“, Kleidung je
+  Bereich mit „☔ + Regenzeug“, Rückmeldung, Quelle, keine Zeitleiste und
+  Warnungen, 375 pt hell und dunkel ohne waagerechtes Scrollen.
 
 Die Tests zur Ansicht „Jetzt“ und zum aktuellen Standort für das Wetter (oben
 unter 4d, 4e, 5c und 5d genannt) sind mit 5e entfallen.
@@ -2436,13 +2535,13 @@ fester Reihenfolge; Code, der schon beim Laden läuft, steht nur in
 | `js/wartung.js` | Werkstatt (Berechnung): Fälligkeit (Zeitfenster, Intervall), offene Aufträge, berechnete Standard-Zuordnung, Vorschläge |
 | `js/kalender.js` | Kalenderdatei (`.ics`) zum Termin eines geplanten Auftrags (Zeiten in UTC aus Europe/Berlin, Vorlaufzeit), Stand im Kalender (`imKalender`) |
 | `js/wartung-ansicht.js` | Reiter Wartung (Aktuell \| Verlauf), Wartungsarten (für Einstellungen → Wartungsarten): Aufträge, Termin mit Vorlaufzeit, „In Kalender übernehmen“ (Karte, Fenster, Hinweis auf veralteten Eintrag), Erledigt eintragen, Aufgaben, Mängel, Wartungsarten, Prüfbildschirm nach der Umwandlung auf Version 8 |
-| `js/wetter.js` | Wetter (Logik): Abruf von Open-Meteo, DWD und Bright Sky (Strecke und aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Glätte, Kleidung (Grundlage der Stufe), Wind (Pfeilrichtung und -farbe), Sonnenauf- und -untergang, bestes Abfahrtsfenster, Ansicht für Reiter und Kachel (nächster Fahrtag, heute, weiterer Ort), Vorschau „Heute später los“, Wetter je Eintrag mit Zeitfenster, Rückblick (auch Ergänzen der Werte „beim Fahren“) |
+| `js/wetter.js` | Wetter (Logik): Abruf von Open-Meteo, DWD und Bright Sky (Strecke und aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Glätte, Kleidung (Grundlage der Stufe), Wind (Pfeilrichtung und -farbe), Sonnenauf- und -untergang, bestes Abfahrtsfenster, Ansicht für Reiter und Kachel (nächster Fahrtag, heute, weiterer Ort), Vorschau „Abfahrt heute ändern“, Wetter je Eintrag mit Zeitfenster, Rückblick (auch Ergänzen der Werte „beim Fahren“), Ampel und Wind einer gespeicherten Fahrt (seit 5i) |
 | `js/abwesenheit.js` | Abwesenheit (seit 5g): Tage im Zeitraum, Einträge gehen vor, Hinweis „Urlaub bis …“, Abschnitt „Abwesenheiten“ in Fahrten → Einträge, Formular (Überschneidung), Löschen, abwesende Fahrtage für die Statistik |
-| `js/fahrtag.js` | Fahrtag (seit 5e): nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt „Heute später los“ (Zeitfenster, Grenzen, Hilfsspeicher `radkm-heute-abfahrt`, Ende der Fahrt) |
+| `js/fahrtag.js` | Fahrtag (seit 5e): nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt „Abfahrt heute ändern“ (Zeitfenster, Grenzen, Abweichung als Text, Hilfsspeicher `radkm-heute-abfahrt`, Ende der Fahrt) |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom am Körper, Wind auf Körperhöhe, Fahrgeschwindigkeit, Rechnung je Fahrt (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten und Kartenlinks lesen, Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag über die Gemeinde des DWD |
-| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Heute später los …“ als Fenster von unten, Weg zum gespeicherten Wetter) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
-| `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (für Fahrten → Einträge), Eintragsformular, Kilometerstand für ein Datum |
+| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, Neuberechnung des Eintrags, Weg zum gespeicherten Wetter) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
+| `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (für Fahrten → Einträge), Eintragsansicht (seit 5i jede gespeicherte Fahrt wie die Fahrt-Karte), Eintragsformular, Kilometerstand für ein Datum |
 | `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage |
 | `js/sicherung.js` | Datensicherung: Export, Prüfung vor dem Teilen, Vergleich mit einer Sicherung, Import |
 | `js/oberflaeche.js` | Bausteine der Oberfläche: Fenster, Rückfrage, Meldung, Rückgängig; `zeichnen()`, Reiter, Unterseiten, Umschalter, Wege zu den Einstellungen, Verankern der Reiterleiste |
