@@ -945,7 +945,33 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
 - **Bestes Abfahrtsfenster:** Ist die Fahrzeit nicht durchgehend grün, prüft
   die App Abfahrten im 15-Minuten-Raster von 30 Minuten vor bis 30 Minuten
   nach der Fahrzeit, jeweils mit der Dauer der Fahrt. Eine Zeitleiste zeigt die
-  Ampel jeder Viertelstunde; die beste Fahrt ist umrandet.
+  Ampel jeder Viertelstunde (seit 5j, B23, so aufgebaut):
+  - **Achse:** An jeder Trennlinie zwischen zwei Feldern und an beiden Rändern
+    ein kurzer Strich, an jeder vollen und halben Stunde ein längerer mit der
+    Uhrzeit mittig darunter (am linken Rand linksbündig, am rechten
+    rechtsbündig). Liegt ein Rand nicht auf einer halben Stunde (z. B. 15:45),
+    steht dort nur der Strich. Damit sich die Uhrzeiten auch auf dem iPhone 13
+    mini (375 pt) nicht überlappen, stehen bei längeren Fahrzeiten (mehr als
+    16 Felder) nur volle Stunden da, über etwa 8 h alle 2 h; eine Uhrzeit, die
+    zu nah am Rand stünde, entfällt.
+  - **Balken:** Darunter zeigt ein grauer Balken die heute gültige Fahrt,
+    „geplant 16:00–17:00“ (übliche Abfahrt bis Abfahrt + Dauer; ist die Abfahrt
+    heute verschoben, „heute 16:15–17:15“; ohne übliche Abfahrt die Fahrzeit,
+    „Fahrzeit 16:00–17:00“). Ein Balken in der Textfarbe (dunkel bzw. im
+    Dunkelmodus weiß) zeigt die beste Fahrt, „beste 16:15–17:15“, wenn sie
+    abweicht; sonst steht beim grauen „· beste“. Die Beschriftung steht
+    linksbündig am Balkenanfang, passt sie dort nicht bis zum Rand, rechtsbündig
+    am Balkenende.
+  - **Feld antippen:** zeigt unter den Balken eine Zeile zu dieser
+    Viertelstunde, z. B. „16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h“
+    oder „16:30–16:45: grün · trocken“ (höchstens zwei Gründe). Das Feld ist
+    umrahmt; nochmal tippen schließt die Zeile, ein anderes Feld wechselt sie.
+    Gespeichert wird nichts. Die Felder sind nur etwa 37 × 16 pt groß, die
+    Tippfläche reicht unsichtbar darüber und darunter (44 pt hoch).
+  - **VoiceOver:** Die Zeitleiste ist eine Gruppe mit einer Schaltfläche je
+    Viertelstunde („16:00 bis 16:15, rot: Starkregen 8,4 Millimeter pro
+    Stunde, Böen 52 Kilometer pro Stunde“), beschrieben durch den Satz zur
+    Abfahrt; die Zeile beim Antippen wird angesagt.
   - Mit üblicher Abfahrt: „Abfahrt 15:45 statt 16:00: trocken, Gewitter erst
     ab 16:45“, oder „Keine bessere Abfahrt zwischen 15:30 und 16:30.“
   - Ohne übliche Abfahrt: „Beste Abfahrt 15:45: trocken · meiden: 16:45–17:30
@@ -2114,6 +2140,13 @@ Teilstrecke (N6). Dazu ein Fehler aus 5e: Waren Hin- und Rückfahrt so
 verschoben, dass die Hinfahrt nur zur verschobenen Rückfahrt passte (z. B.
 Rückfahrt 18:00, Hinfahrt 16:30), galt die Verschiebung der Hinfahrt nicht.
 
+**Release 5j** (Datenversion 14, keine Umwandlung): Die Zeitleiste der
+Viertelstunden ist besser ablesbar (B23): Achse mit Strichen an allen
+Trennlinien und Uhrzeiten an vollen und halben Stunden, die geplante (grau) und
+die beste Fahrt (Textfarbe) als beschriftete Balken statt der Umrandung, und
+Antippen eines Felds zeigt Zeitraum, Farbe und Gründe dieser Viertelstunde (für
+VoiceOver je Feld eine Schaltfläche).
+
 ## Tests
 
 `tests/test.html` prüft unter anderem:
@@ -2439,6 +2472,21 @@ Rückfahrt 18:00, Hinfahrt 16:30), galt die Verschiebung der Hinfahrt nicht.
   Arbeitsort („Teilstrecke n“), Kopf mit „⏰ Abfahrt … statt …“, Kleidung je
   Bereich mit „☔ + Regenzeug“, Rückmeldung, Quelle, keine Zeitleiste und
   Warnungen, 375 pt hell und dunkel ohne waagerechtes Scrollen.
+- Release 5j, Zeitleiste (B23): Achse (Striche an allen Trennlinien und
+  Rändern, lange Striche und Uhrzeiten genau an vollen und halben Stunden, auch
+  wenn die Fahrzeit nicht auf einer Viertelstunde beginnt; Ränder links- bzw.
+  rechtsbündig; Rand auf :15/:45 ohne Uhrzeit; 16, 20 und 24 Felder, über 8 h
+  alle 2 h; keine Überlappung bei 375 pt über die Begrenzungsrechtecke);
+  Balken (geplant und beste verschieden, gleich mit „· beste“, verschobene
+  Abfahrt „heute …“, ohne übliche Abfahrt „Fahrzeit …“, Anfang und Ende auf
+  den Trennlinien, Beschriftung rechtsbündig am Balkenende, wenn sie
+  linksbündig nicht passt, nichts läuft rechts über, geschätzte Breite der
+  Beschriftung nicht zu knapp, Kontrast zur Karte hell und dunkel); Antippen
+  (Zeile mit Zeitraum, Farbe und höchstens zwei Gründen, „trocken“ bzw. „kaum
+  Regen“, zweites Tippen schließt, anderes Feld wechselt, Hervorhebung,
+  Gruppe, `aria-label`, `aria-pressed`, `aria-live`, Tippfläche 44 pt auch über
+  der Achse, nach dem Neuzeichnen zu); je Feld alle Gründe, `grund` bleibt der
+  erste (meiden und Texte unverändert).
 
 Die Tests zur Ansicht „Jetzt“ und zum aktuellen Standort für das Wetter (oben
 unter 4d, 4e, 5c und 5d genannt) sind mit 5e entfallen.
@@ -2535,12 +2583,12 @@ fester Reihenfolge; Code, der schon beim Laden läuft, steht nur in
 | `js/wartung.js` | Werkstatt (Berechnung): Fälligkeit (Zeitfenster, Intervall), offene Aufträge, berechnete Standard-Zuordnung, Vorschläge |
 | `js/kalender.js` | Kalenderdatei (`.ics`) zum Termin eines geplanten Auftrags (Zeiten in UTC aus Europe/Berlin, Vorlaufzeit), Stand im Kalender (`imKalender`) |
 | `js/wartung-ansicht.js` | Reiter Wartung (Aktuell \| Verlauf), Wartungsarten (für Einstellungen → Wartungsarten): Aufträge, Termin mit Vorlaufzeit, „In Kalender übernehmen“ (Karte, Fenster, Hinweis auf veralteten Eintrag), Erledigt eintragen, Aufgaben, Mängel, Wartungsarten, Prüfbildschirm nach der Umwandlung auf Version 8 |
-| `js/wetter.js` | Wetter (Logik): Abruf von Open-Meteo, DWD und Bright Sky (Strecke und aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Glätte, Kleidung (Grundlage der Stufe), Wind (Pfeilrichtung und -farbe), Sonnenauf- und -untergang, bestes Abfahrtsfenster, Ansicht für Reiter und Kachel (nächster Fahrtag, heute, weiterer Ort), Vorschau „Abfahrt heute ändern“, Wetter je Eintrag mit Zeitfenster, Rückblick (auch Ergänzen der Werte „beim Fahren“), Ampel und Wind einer gespeicherten Fahrt (seit 5i) |
+| `js/wetter.js` | Wetter (Logik): Abruf von Open-Meteo, DWD und Bright Sky (Strecke und aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Glätte, Kleidung (Grundlage der Stufe), Wind (Pfeilrichtung und -farbe), Sonnenauf- und -untergang, bestes Abfahrtsfenster, Ansicht für Reiter und Kachel (nächster Fahrtag, heute, weiterer Ort), Vorschau „Abfahrt heute ändern“, Wetter je Eintrag mit Zeitfenster, Rückblick (auch Ergänzen der Werte „beim Fahren“), Ampel und Wind einer gespeicherten Fahrt (seit 5i), Zeitleiste: Achse, Balken „geplant“ und „beste“, Zeile je Viertelstunde (seit 5j) |
 | `js/abwesenheit.js` | Abwesenheit (seit 5g): Tage im Zeitraum, Einträge gehen vor, Hinweis „Urlaub bis …“, Abschnitt „Abwesenheiten“ in Fahrten → Einträge, Formular (Überschneidung), Löschen, abwesende Fahrtage für die Statistik |
 | `js/fahrtag.js` | Fahrtag (seit 5e): nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt „Abfahrt heute ändern“ (Zeitfenster, Grenzen, Abweichung als Text, Hilfsspeicher `radkm-heute-abfahrt`, Ende der Fahrt) |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom am Körper, Wind auf Körperhöhe, Fahrgeschwindigkeit, Rechnung je Fahrt (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten und Kartenlinks lesen, Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag über die Gemeinde des DWD |
-| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, Neuberechnung des Eintrags, Weg zum gespeicherten Wetter) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
+| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, Neuberechnung des Eintrags, Weg zum gespeicherten Wetter, Zeitleiste mit Achse, Balken und Antippen eines Felds) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
 | `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (für Fahrten → Einträge), Eintragsansicht (seit 5i jede gespeicherte Fahrt wie die Fahrt-Karte), Eintragsformular, Kilometerstand für ein Datum |
 | `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage |
 | `js/sicherung.js` | Datensicherung: Export, Prüfung vor dem Teilen, Vergleich mit einer Sicherung, Import |

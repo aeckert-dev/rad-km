@@ -25,6 +25,7 @@ const AKTIONEN = {
     if (aktiverTab === "uebersicht" || aktiverTab === "wetter") wetterBeiBedarf();
   },
   "fenster-zu": () => fensterSchliessen(),
+  "zeitleiste-feld": el => zeitleisteFeld(el),
   "kalender": el => kalenderFenster(el.dataset.key),
   "kalender-oeffnen": el => kalenderOeffnen(el.dataset.key),
   "kalender-geloescht": el => kalenderGeloescht(el.dataset.key),

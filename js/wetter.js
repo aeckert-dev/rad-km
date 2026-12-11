@@ -724,6 +724,11 @@ function abfahrtsfenster(orteDaten, warnungen, datum, f, g, jetzt = null) {
   return abfahrtenPruefen(orteDaten, warnungen, datum, g, { erste: von - 30, letzte: bis + 30 - f.dauer, fahrVon: von, fahrBis: bis, dauer: f.dauer,
     ueblich: ab === null ? null : minutenAus(ab), jetzt });
 }
+// Zustand einer Abfahrt bzw. Viertelstunde in Worten: bei Grün „trocken“ bzw.
+// „kaum Regen“, sonst die ersten zwei Gründe
+function zustandText(farbe, gruende, niederschlag) {
+  return farbe === "gruen" ? (niederschlag > 0 ? "kaum Regen" : "trocken") : gruende.slice(0, 2).map(grundText).join(", ");
+}
 // Abfahrten "erste" … "letzte" (Minuten nach Mitternacht am Tag "datum") mit der
 // Dauer "dauer"; "fahrVon"/"fahrBis" ist die eigentliche Fahrzeit, "ueblich" die
 // übliche Abfahrt (null = keine). Mit "jetzt" zählen nur kommende Abfahrten.
@@ -737,7 +742,9 @@ function abfahrtenPruefen(orteDaten, warnungen, datum, g, r) {
   const felder = [];
   for (let m = r.erste; m < r.letzte + r.dauer; m += 15) {
     const b = fahrtBewerten(orteDaten, warnungen, t(m), t(m + 15), g);
-    felder.push({ minuten: m, farbe: b ? b.farbe : null, grund: b && b.gruende.length ? b.gruende[0] : null });
+    // Ab 5j alle Gründe und der Niederschlag (für die Zeile beim Antippen); "grund" bleibt der erste
+    felder.push({ minuten: m, farbe: b ? b.farbe : null, grund: b && b.gruende.length ? b.gruende[0] : null,
+      gruende: b ? b.gruende : [], niederschlag: b ? b.werte.niederschlag : null });
   }
   const von = r.fahrVon, bis = r.fahrBis, ueblichMin = r.ueblich;
   const ueblich = ueblichMin !== null && kommend(ueblichMin) ? kandidaten.find(k => k.minuten === ueblichMin) || bewerten(ueblichMin) : null;
@@ -753,8 +760,7 @@ function abfahrtenPruefen(orteDaten, warnungen, datum, g, r) {
     else meiden.push({ von: x.minuten, bis: x.minuten + 15, grund: x.grund });
   });
   const zeigen = felder.some(x => x.minuten >= von && x.minuten < bis && x.farbe && x.farbe !== "gruen") || (!!ueblich && ueblich.bewertung.farbe !== "gruen");
-  const zustand = k => k.bewertung.farbe === "gruen" ? (k.bewertung.werte.niederschlag > 0 ? "kaum Regen" : "trocken")
-    : k.bewertung.gruende.slice(0, 2).map(grundText).join(", ");
+  const zustand = k => zustandText(k.bewertung.farbe, k.bewertung.gruende, k.bewertung.werte.niederschlag);
   let text = null;
   if (ueblich) {
     if (beste.minuten !== ueblich.minuten && beste.kosten < ueblich.kosten) {
@@ -771,6 +777,105 @@ function abfahrtenPruefen(orteDaten, warnungen, datum, g, r) {
       (meiden.length ? " · meiden: " + meiden.map(r => uhrzeitAus(r.von) + "–" + uhrzeitAus(r.bis) + (r.grund ? " (" + r.grund.text + ")" : "")).join(", ") : "");
   }
   return { felder, kandidaten, beste, ueblich, meiden, zeigen: zeigen && !!text, text };
+}
+
+// ---------- Zeitleiste der Viertelstunden (ab 5j, B23) ----------
+
+// Kleinste Breite der Zeitleiste: iPhone 13 mini (375 pt) ohne die Ränder von
+// Seite und Karte (je 2 × 16 px). Danach richtet sich, welche Uhrzeiten die Achse
+// zeigt, damit sie sich auch dort nicht überlappen (auf breiteren Geräten gilt dieselbe Wahl).
+const ZEITLEISTE_BREITE = 311;
+// Platz einer Uhrzeit auf der Achse in px („16:30“ in 12 px) und Mindestabstand zwischen zwei Uhrzeiten
+const ZEITACHSE_UHRZEIT = 32, ZEITACHSE_LUECKE = 6;
+// Mögliche Abstände der beschrifteten Striche in Minuten: halbe Stunden, volle Stunden, alle 2 h …
+const ZEITACHSE_TAKTE = [30, 60, 120, 180, 360];
+
+// Achse unter der Zeitleiste von "erste" bis "ende" (Minuten nach Mitternacht; die
+// Felder sind Viertelstunden ab "erste"). "striche": ein kurzer Strich an jeder
+// Trennlinie zwischen zwei Feldern und an beiden Rändern, ein langer an jeder vollen
+// und halben Stunde (auch zwischen zwei Trennlinien, wenn die Fahrzeit nicht auf einer
+// Viertelstunde beginnt). "uhrzeiten": nur an langen Strichen im Takt "takt" (halbe
+// Stunden; reicht der Platz bei 375 pt nicht, volle Stunden, über etwa 8 h alle 2 h),
+// am linken Rand linksbündig, am rechten rechtsbündig, sonst mittig. Ein Rand, der
+// nicht auf einer halben Stunde liegt, hat keine Uhrzeit. Uhrzeiten, die sich bei
+// 375 pt mit einer anderen überlappen oder über den Rand ragen würden, entfallen
+// (die Ränder gehen vor). "lage": Anteil der Breite von 0 bis 1.
+function zeitachse(erste, ende) {
+  const spanne = ende - erste, lage = m => (m - erste) / spanne;
+  const lang = m => m % 30 === 0;
+  const striche = [];
+  for (let m = erste; m <= ende; m += 15) striche.push({ minuten: m, lage: lage(m), lang: lang(m), rand: m === erste ? "links" : m === ende ? "rechts" : null });
+  // Volle und halbe Stunden zwischen zwei Trennlinien
+  for (let m = Math.ceil(erste / 30) * 30; m < ende; m += 30) {
+    if ((m - erste) % 15) striche.push({ minuten: m, lage: lage(m), lang: true, rand: null });
+  }
+  striche.sort((a, b) => a.minuten - b.minuten);
+  const platz = ZEITACHSE_UHRZEIT + ZEITACHSE_LUECKE;
+  const takt = ZEITACHSE_TAKTE.find(t => ZEITLEISTE_BREITE * t / spanne >= platz) || ZEITACHSE_TAKTE[ZEITACHSE_TAKTE.length - 1];
+  // Bereich einer Uhrzeit in px bei 375 pt
+  const bereich = u => {
+    const x = u.lage * ZEITLEISTE_BREITE;
+    return u.ausrichtung === "links" ? [x, x + ZEITACHSE_UHRZEIT] : u.ausrichtung === "rechts" ? [x - ZEITACHSE_UHRZEIT, x] : [x - ZEITACHSE_UHRZEIT / 2, x + ZEITACHSE_UHRZEIT / 2];
+  };
+  const moeglich = striche.filter(s => s.lang && s.minuten % takt === 0)
+    .map(s => ({ minuten: s.minuten, lage: s.lage, ausrichtung: s.rand || "mitte" }));
+  const uhrzeiten = [];
+  [...moeglich.filter(u => u.ausrichtung !== "mitte"), ...moeglich.filter(u => u.ausrichtung === "mitte")].forEach(u => {
+    const [a, b] = bereich(u);
+    if (a < 0 || b > ZEITLEISTE_BREITE) return;
+    if (uhrzeiten.some(v => { const [c, d] = bereich(v); return a < d + ZEITACHSE_LUECKE && c < b + ZEITACHSE_LUECKE; })) return;
+    uhrzeiten.push(u);
+  });
+  uhrzeiten.sort((a, b) => a.minuten - b.minuten);
+  return { erste, ende, takt, striche, uhrzeiten };
+}
+// Zeile zu einer Viertelstunde der Zeitleiste (beim Antippen): "text" für die
+// Anzeige („16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h“, „16:30–16:45:
+// grün · trocken“), "vorlesen" für VoiceOver („16:00 bis 16:15, rot: Starkregen
+// 8,4 Millimeter pro Stunde, Böen 52 Kilometer pro Stunde“). Ohne Vorhersage
+// „keine Vorhersage“.
+function feldDetail(x) {
+  const von = uhrzeitAus(x.minuten), bis = uhrzeitAus(x.minuten + 15);
+  if (!x.farbe) return { text: von + "–" + bis + ": keine Vorhersage", vorlesen: von + " bis " + bis + ": keine Vorhersage" };
+  const zustand = zustandText(x.farbe, x.gruende, x.niederschlag);
+  return { text: von + "–" + bis + ": " + FARBWORT[x.farbe] + " · " + zustand, vorlesen: von + " bis " + bis + ", " + FARBWORT[x.farbe] + ": " + vorlesbar(zustand) };
+}
+// Einheiten für VoiceOver ausgeschrieben
+function vorlesbar(text) {
+  return text.replace(/mm\/h/g, "Millimeter pro Stunde").replace(/km\/h/g, "Kilometer pro Stunde").replace(/ %/g, " Prozent").replace(/ °C/g, " Grad");
+}
+// Geschätzte Breite eines Zeichens der Beschriftung eines Balkens in px (12 px,
+// eher zu breit gerechnet; Ziffern sind am breitesten)
+const ZEITBALKEN_ZEICHEN = 7;
+// Ausrichtung der Beschriftung eines Balkens bei 375 pt: linksbündig am
+// Balkenanfang, wenn sie bis zum rechten Rand passt, sonst rechtsbündig am
+// Balkenende (wenn sie dort links nicht übersteht)
+function zeitbalkenAusrichtung(b) {
+  const breite = b.text.length * ZEITBALKEN_ZEICHEN;
+  if (b.lage * ZEITLEISTE_BREITE + breite <= ZEITLEISTE_BREITE) return "links";
+  return (b.lage + b.breite) * ZEITLEISTE_BREITE >= breite ? "rechts" : "links";
+}
+// Balken unter der Achse: „geplant“ (grau) ist die heute gültige Fahrt von der
+// Abfahrt bis Abfahrt + Dauer („heute …“, wenn die Abfahrt heute verschoben ist;
+// ohne übliche Abfahrt die Fahrzeit von–bis, „Fahrzeit …“); „beste“ (Textfarbe)
+// ist die beste Abfahrt mit der Dauer, nur wenn sie davon abweicht, sonst steht
+// beim grauen Balken „· beste“. "ab": Ergebnis von abfahrtenPruefen; "fahrt": die
+// Fahrzeit (fahrzeitAus); "zeit": das Zeitfenster (verschoben). "lage" und
+// "breite": Anteil der Zeitleiste von "erste" bis "ende" (auf 0 … 1 begrenzt);
+// "ausrichtung" der Beschriftung (zeitbalkenAusrichtung).
+function zeitleisteBalken(ab, fahrt, zeit, erste, ende) {
+  const spanne = ende - erste, anteil = m => Math.min(Math.max((m - erste) / spanne, 0), 1);
+  const balken = (art, wort, von, bis) => ({ art, von, bis, lage: anteil(von), breite: anteil(bis) - anteil(von),
+    text: wort + " " + uhrzeitAus(von) + "–" + uhrzeitAus(bis) });
+  const von = minutenAus(fahrt.abfahrtAn ? fahrt.abfahrt : fahrt.von);
+  const geplant = fahrt.abfahrtAn ? balken("geplant", zeit.verschoben ? "heute" : "geplant", von, von + fahrt.dauer)
+    : balken("geplant", "Fahrzeit", von, minutenAus(fahrt.bis));
+  const beste = balken("beste", "beste", ab.beste.minuten, ab.beste.minuten + fahrt.dauer);
+  const gleich = beste.von === geplant.von && beste.bis === geplant.bis;
+  if (gleich) geplant.text += " · beste";
+  const liste = gleich ? [geplant] : [geplant, beste];
+  liste.forEach(b => { b.ausrichtung = zeitbalkenAusrichtung(b); });
+  return liste;
 }
 
 // ---------- Alles für Reiter und Kachel ----------

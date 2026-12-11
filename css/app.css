@@ -296,11 +296,38 @@ h3 .fahrt-kopf { padding: 0; min-height: 44px; font: inherit; color: var(--text)
 /* Verschobene Abfahrt („Abfahrt heute 18:30 statt 16:00 · zurücksetzen“) */
 .verschoben { margin: 2px 0 6px; font-weight: 500; }
 button.link { background: transparent; color: var(--akzent); padding: 0 2px; min-height: 0; font-weight: 500; text-decoration: underline; }
-.zeitleiste { display: flex; gap: 2px; margin-top: 10px; }
-.zeitleiste .slot { flex: 1; height: 16px; border-radius: 3px; }
+/* Zeitleiste der Viertelstunden (ab 5j, B23): der Abstand zwischen den Feldern ist
+   ein Außenabstand von je 1 px. So liegt jede Trennlinie genau bei i/n der Breite,
+   und Striche, Uhrzeiten und Balken lassen sich in % setzen. */
+.zeitleiste { display: flex; margin-top: 10px; position: relative; z-index: 1; }
+.zeitleiste .slot { flex: 1 1 0; min-width: 0; min-height: 0; height: 16px; margin: 0 1px; padding: 0; border-radius: 4px; position: relative; font-weight: 400; }
 .slot.leer { background: var(--linie); }
-.slot.beste { box-shadow: inset 0 0 0 2px var(--text); }
-.zeitachse { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+/* Tippfläche 44 pt hoch (unsichtbar je 14 px über und unter dem Feld), auch über die Lücke */
+.zeitleiste .slot::after { content: ""; position: absolute; top: -14px; bottom: -14px; left: -1px; right: -1px; }
+.zeitleiste .slot:active { opacity: 1; }
+/* Angetipptes Feld: Rahmen in der Textfarbe */
+.zeitleiste .slot.gewaehlt { box-shadow: 0 0 0 2px var(--karte), 0 0 0 4px var(--text); z-index: 1; }
+.feld-detail { font-size: 15px; }
+.feld-detail:not(:empty) { margin-top: 6px; font-weight: 500; }
+/* Achse: kurzer Strich an jeder Trennlinie, langer an vollen und halben Stunden, Uhrzeit mittig darunter (am Rand bündig) */
+.zeitachse { position: relative; height: 28px; font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+.zeitachse .strich { position: absolute; top: 2px; width: 1px; height: 4px; background: var(--text2); transform: translateX(-50%); }
+.zeitachse .strich.lang { height: 8px; }
+.zeitachse .strich.links { transform: none; }
+.zeitachse .strich.rechts { transform: translateX(-100%); }
+.zeitachse .uhrzeit { position: absolute; top: 11px; line-height: 16px; white-space: nowrap; transform: translateX(-50%); }
+.zeitachse .uhrzeit.links { transform: none; }
+.zeitachse .uhrzeit.rechts { transform: translateX(-100%); }
+/* Balken: „geplant“ grau, „beste“ in der Textfarbe (hell dunkel, dunkel weiß); Kontrast zur Karte mind. 3:1 */
+.zeitbalken { margin-top: 2px; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.zeitbalken .balken { height: 5px; border-radius: 3px; background: var(--text2); }
+.zeitbalken.beste .balken { background: var(--text); }
+.zeitbalken .balken-zeile { display: flex; margin-top: 1px; color: var(--text2); }
+.zeitbalken.beste .balken-zeile { color: var(--text); font-weight: 600; }
+.zeitbalken .balken-abstand { flex: 0 1 auto; min-width: 0; }
+.zeitbalken .balken-zeile.rechts { justify-content: flex-end; }
+.zeitbalken .balken-text { flex: 0 0 auto; white-space: nowrap; }
+.abfahrt-text { margin-top: 6px; }
 .warnung { border-left: 4px solid var(--warnstufe-1); padding: 4px 0 4px 10px; margin: 10px 0; }
 .warnung.stufe-2 { border-color: var(--warnstufe-2); }
 .warnung.stufe-3 { border-color: var(--warnstufe-3); }

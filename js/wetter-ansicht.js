@@ -163,7 +163,7 @@ function fahrtKarte(f, alt) {
       '<div style="margin-top:6px">👕 Kleidung</div><div class="klein">' + gefuehltZeileHtml(f, b.werte.gefuehlt) + '</div>' + kleidungBereicheHtml(f.kleidung) +
       fahrtHinweisHtml(f.kleidung) +
       (f.wind ? windHtml(f.wind) : "") +
-      (f.abfahrt && f.abfahrt.zeigen ? abfahrtHtml(f.abfahrt, f.fahrt.dauer) : "");
+      (f.abfahrt && f.abfahrt.zeigen ? abfahrtHtml(f) : "");
   }
   return html + (f.heute ? heuteFahrtHtml(f) : "") + '</div>';
 }
@@ -372,14 +372,57 @@ function kleidungBereicheHtml(kl) {
     (kl.regenBereiche.includes(b) ? ' <span title="wegen Regen angepasst">☔</span>' : "") + '</dd>').join("") + '</dl>' +
     (kl.regenBereiche.length ? '<div class="klein">☔ wegen Regen angepasst: Regenzeug dazu, bei mehreren Teilen eine Schicht weniger (Zwiebelprinzip)</div>' : "");
 }
-// Zeitleiste der Viertelstunden (Farbe der Ampel), die beste Fahrt umrandet, darunter der Satz zur Abfahrt
-function abfahrtHtml(ab, dauer) {
-  const erste = ab.felder[0].minuten, letzte = ab.felder[ab.felder.length - 1].minuten + 15;
-  const imBesten = m => m >= ab.beste.minuten && m < ab.beste.minuten + dauer;
-  return '<div class="abfahrt"><div class="zeitleiste" role="img" aria-label="' + esc(ab.text) + '">' +
-    ab.felder.map(x => '<span class="slot ' + (x.farbe || "leer") + (imBesten(x.minuten) ? " beste" : "") + '"></span>').join("") + '</div>' +
-    '<div class="zeitachse"><span>' + uhrzeitAus(erste) + '</span><span>' + uhrzeitAus(Math.round((erste + letzte) / 30) * 15) + '</span><span>' + uhrzeitAus(letzte) + '</span></div>' +
-    '<div>🕒 ' + esc(ab.text) + '</div></div>';
+// Lage auf der Zeitleiste als CSS-Prozentwert (Anteil 0 … 1)
+const prozent = x => Math.round(Math.min(Math.max(x, 0), 1) * 10000) / 100 + "%";
+// Achse unter der Zeitleiste (ab 5j, B23): Striche an den Trennlinien, lange
+// Striche an vollen und halben Stunden, Uhrzeiten nach zeitachse()
+function zeitachseHtml(achse) {
+  return '<div class="zeitachse" aria-hidden="true">' +
+    achse.striche.map(s => '<span class="strich' + (s.lang ? " lang" : "") + (s.rand ? " " + s.rand : "") + '" style="left:' + prozent(s.lage) + '"></span>').join("") +
+    achse.uhrzeiten.map(u => '<span class="uhrzeit ' + u.ausrichtung + '" style="left:' + prozent(u.lage) + '">' + uhrzeitAus(u.minuten) + '</span>').join("") + '</div>';
+}
+// Balken unter der Achse (ab 5j, B23) mit Beschriftung linksbündig am Balkenanfang
+// bzw., wenn sie dort nicht bis zum Rand passt, rechtsbündig am Balkenende
+// (zeitbalkenAusrichtung). Linksbündig steht davor ein Abstand bis zum
+// Balkenanfang, der schrumpft, falls die Beschriftung doch breiter ist als
+// geschätzt: Sie läuft so nie über den rechten Rand.
+function zeitbalkenHtml(b) {
+  const zeile = b.ausrichtung === "rechts"
+    ? '<div class="balken-zeile rechts" style="width:' + prozent(b.lage + b.breite) + '">'
+    : '<div class="balken-zeile"><span class="balken-abstand" style="flex-basis:' + prozent(b.lage) + '"></span>';
+  return '<div class="zeitbalken ' + b.art + '"><div class="balken" aria-hidden="true" style="margin-left:' + prozent(b.lage) + ';width:' + prozent(b.breite) + '"></div>' +
+    zeile + '<span class="balken-text">' + esc(b.text) + '</span></div></div>';
+}
+// Zeitleiste der Viertelstunden (Farbe der Ampel) mit Achse, darunter die Balken
+// „geplant“ und „beste“, die Zeile zum angetippten Feld und der Satz zur Abfahrt.
+// Ab 5j eine Gruppe mit einer Schaltfläche je Viertelstunde (VoiceOver liest
+// Zeitraum, Farbe und Gründe); der Satz zur Abfahrt beschreibt die Gruppe.
+function abfahrtHtml(f) {
+  const ab = f.abfahrt, id = "abfahrt-" + f.datum + "-" + f.art;
+  const erste = ab.felder[0].minuten, ende = ab.felder[ab.felder.length - 1].minuten + 15;
+  return '<div class="abfahrt"><div class="zeitleiste" role="group" aria-label="Ampel je Viertelstunde von ' + uhrzeitAus(erste) + ' bis ' + uhrzeitAus(ende) +
+    '" aria-describedby="' + id + '">' +
+    ab.felder.map(x => { const d = feldDetail(x);
+      return '<button type="button" class="slot ' + (x.farbe || "leer") + '" data-action="zeitleiste-feld" data-text="' + esc(d.text) +
+        '" aria-pressed="false" aria-label="' + esc(d.vorlesen) + '"></button>'; }).join("") + '</div>' +
+    zeitachseHtml(zeitachse(erste, ende)) +
+    zeitleisteBalken(ab, f.fahrt, f.zeit, erste, ende).map(zeitbalkenHtml).join("") +
+    '<div class="feld-detail" aria-live="polite"></div>' +
+    '<div class="abfahrt-text" id="' + id + '">🕒 ' + esc(ab.text) + '</div></div>';
+}
+// Antippen eines Felds der Zeitleiste: zeigt die Zeile zu dieser Viertelstunde
+// unter Achse und Balken und hebt das Feld hervor; erneutes Tippen auf dasselbe
+// Feld schließt sie, ein anderes wechselt sie. Nur im DOM, nichts wird gespeichert
+// (beim Neuzeichnen ist die Zeile wieder zu).
+function zeitleisteFeld(knopf) {
+  const block = knopf.closest(".abfahrt"), zeile = block.querySelector(".feld-detail");
+  const offen = knopf.getAttribute("aria-pressed") === "true";
+  block.querySelectorAll(".zeitleiste .slot").forEach(b => { b.classList.remove("gewaehlt"); b.setAttribute("aria-pressed", "false"); });
+  if (offen) { zeile.textContent = ""; return; }
+  knopf.classList.add("gewaehlt");
+  knopf.setAttribute("aria-pressed", "true");
+  // Zahl und Einheit bleiben zusammen („8,4 mm/h“ wird nicht umbrochen)
+  zeile.textContent = knopf.dataset.text.replace(/ (?=mm\/h|km\/h|%|°C)/g, "\u00a0");
 }
 
 // "nurOrt": Warnungen des weiteren Orts (heute und morgen), sonst die der Strecke am angezeigten Tag

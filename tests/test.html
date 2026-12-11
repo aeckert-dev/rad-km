@@ -1949,9 +1949,10 @@ async function start() {
         "10 °C · Regen 0 %, 0 mm 🌅 Sonnenaufgang 07:24 · Fahrt im Dunkeln 👕 Kleidung im Stehen 9 °C · beim Fahren 7 °C (kaum Wind) , Stufe nach im Stehen Kopf leichte Mütze Hände Unterziehhandschuhe Oberkörper 2 T-Shirts, warmer Pullover Beine Hose Füße Socken",
         "🧭 Wind 5 km/h aus Süd (schwach), Böen bis 15 km/h Musterdorf → Beispielstadt",
         "🕒 Abfahrt 15:45 statt 16:00: trocken, Gewitter erst ab 16:45"].every(t => seite.includes(t)), seite);
-    gleich("Zeitleiste: acht Viertelstunden 15:30–17:30, drei rot, die beste Fahrt (15:45–16:45) markiert",
-      [ablageR.querySelectorAll(".zeitleiste .slot").length, ablageR.querySelectorAll(".zeitleiste .slot.rot").length, ablageR.querySelectorAll(".zeitleiste .slot.beste").length,
-        ohneTags(ablageR.querySelector(".zeitachse").innerHTML)], [8, 3, 4, "15:30 16:30 17:30"]);
+    gleich("Zeitleiste: acht Viertelstunden 15:30–17:30, drei rot; ab 5j Achse mit allen vollen und halben Stunden, die beste Fahrt (15:45–16:45) als Balken unter der geplanten",
+      [ablageR.querySelectorAll(".zeitleiste .slot").length, ablageR.querySelectorAll(".zeitleiste .slot.rot").length,
+        ohneTags(ablageR.querySelector(".zeitachse").innerHTML), [...ablageR.querySelectorAll(".zeitbalken")].map(b => b.className + ": " + b.textContent)],
+      [8, 3, "15:30 16:00 16:30 17:00 17:30", ["zeitbalken geplant: geplant 16:00–17:00", "zeitbalken beste: beste 15:45–16:45"]]);
     wahr("Warnungen: Hitze nur zur Info, mit Zeitraum, Quelle und Stand",
       seite.includes("STARKE HITZE Stufe 2 · nur zur Info") && seite.includes("morgen 11:00 – 19:00 Uhr") && seite.includes("Quelle: Deutscher Wetterdienst") &&
       seite.includes("Stand: Vorhersage 20:15 Uhr · Warnungen 20:15 Uhr") && seite.includes("Open-Meteo.com"), seite);
@@ -1997,7 +1998,7 @@ async function start() {
     // Rückfragen: Antwort über frageAntwort, die Texte landen in "fragen"
     w.frage = async text => { fragen.push(ohneTags(text)); return frageAntwort; };
     // tests/offline-update-test.js hängt für den Update-Test "-neu" an die App-Version an
-    gleich("App-Version 5i, Datenversion 14 (Release 5i)", [w.eval("APP_VERSION").replace(/-neu$/, ""), w.eval("DATEN_VERSION")], ["5i", 14]);
+    gleich("App-Version 5j, Datenversion 14 (Release 5j)", [w.eval("APP_VERSION").replace(/-neu$/, ""), w.eval("DATEN_VERSION")], ["5j", 14]);
 
     // -------------------------------------------------------------
     // 35. Umwandlung Version 4 → 7
@@ -6698,6 +6699,213 @@ async function start() {
       [true, true, true, true]);
     w.fensterSchliessen();
     Object.assign(w.frameElement.style, rahmen87);
+    w.eval("aktiverTab = 'uebersicht'; zeichnen()");
+
+    // -------------------------------------------------------------
+    // 88. Zeitleiste der Viertelstunden besser ablesbar (B23, Release 5j)
+    // -------------------------------------------------------------
+    abschnitt("88. Zeitleiste (B23): Achse mit Strichen an allen Trennlinien und Uhrzeiten an vollen und halben Stunden, Balken „geplant“ und „beste“, Feld antippen, VoiceOver, 375 pt");
+    const h88 = t => w.minutenAus(t);
+    const uhrzeiten88 = a => a.uhrzeiten.map(u => uhr(u.minuten) + (u.ausrichtung === "mitte" ? "" : " " + u.ausrichtung));
+    // Fahrzeit 16:00–17:00: Felder 15:30–17:30
+    let a88 = w.zeitachse(h88("15:30"), h88("17:30"));
+    gleich("Achse 15:30–17:30 (8 Felder): kurzer Strich an allen 9 Trennlinien (mit den Rändern), lang an vollen und halben Stunden; Uhrzeiten im Takt von 30 min, am Rand bündig",
+      [a88.striche.map(s => uhr(s.minuten) + (s.lang ? " lang" : "")), a88.takt, uhrzeiten88(a88), a88.striche[0].rand, a88.striche[8].rand],
+      [["15:30 lang", "15:45", "16:00 lang", "16:15", "16:30 lang", "16:45", "17:00 lang", "17:15", "17:30 lang"], 30,
+        ["15:30 links", "16:00", "16:30", "17:00", "17:30 rechts"], "links", "rechts"]);
+    a88 = w.zeitachse(h88("14:45"), h88("16:45"));
+    gleich("Fahrzeit 15:15–16:15: Ränder 14:45 und 16:45 nur mit kurzem Strich, ohne Uhrzeit",
+      [a88.striche.filter(s => s.lang).map(s => uhr(s.minuten)), uhrzeiten88(a88), a88.striche.length], [["15:00", "15:30", "16:00", "16:30"], ["15:00", "15:30", "16:00", "16:30"], 9]);
+    a88 = w.zeitachse(h88("05:40"), h88("07:40"));
+    gleich("Fahrzeit 06:10–07:10 (nicht auf einer Viertelstunde): lange Striche zwischen den Trennlinien an der richtigen Stelle (06:00 bei 1/6 der Breite)",
+      [a88.striche.length, a88.striche.filter(s => s.lang).map(s => uhr(s.minuten) + " " + Math.round(s.lage * 1000) / 1000), uhrzeiten88(a88)],
+      [13, ["06:00 0.167", "06:30 0.417", "07:00 0.667", "07:30 0.917"], ["06:00", "06:30", "07:00", "07:30"]]);
+    a88 = w.zeitachse(h88("05:30"), h88("09:30"));
+    gleich("4 h (16 Felder) passen noch halbe Stunden; eine Uhrzeit, die die Uhrzeit am Rand überlappen würde, entfällt (Ränder gehen vor)",
+      [a88.takt, uhrzeiten88(a88)], [30, ["05:30 links", "06:30", "07:00", "07:30", "08:00", "08:30", "09:30 rechts"]]);
+    a88 = w.zeitachse(h88("05:30"), h88("10:30"));
+    gleich("Längere Fahrzeit 06:00–10:00 (20 Felder): nur volle Stunden beschriftet, lange Striche an halben Stunden bleiben",
+      [a88.takt, uhrzeiten88(a88), a88.striche.filter(s => s.lang).length, a88.striche.length], [60, ["06:00", "07:00", "08:00", "09:00", "10:00"], 11, 21]);
+    a88 = w.zeitachse(h88("05:30"), h88("15:30"));
+    gleich("Über etwa 8 h (06:00–15:00): alle 2 h; 06:00 läge zu nah am Rand (würde abgeschnitten) und entfällt", [a88.takt, uhrzeiten88(a88)], [120, ["08:00", "10:00", "12:00", "14:00"]]);
+    a88 = w.zeitachse(-30, h88("01:30"));
+    gleich("Fahrzeit ab Mitternacht (Felder ab 23:30 des Vortags): Uhrzeiten wie gewohnt", uhrzeiten88(a88), ["23:30 links", "00:00", "00:30", "01:00", "01:30 rechts"]);
+
+    // Darstellung auf 375 pt in einer Karte im Reiter (hell bzw. dunkel nach dem Farbschema des Laufs)
+    const rahmen88 = { width: w.frameElement.style.width, height: w.frameElement.style.height };
+    Object.assign(w.frameElement.style, { width: "375px", height: "812px" });
+    w.eval("aktiverTab = 'wetter'; zeichnen()");
+    const ablage88 = w.document.createElement("div");
+    ablage88.className = "karte";
+    w.document.getElementById("inhalt").appendChild(ablage88);
+    // Neu einhängen: Laden des Wetters zeichnet den Reiter neu
+    const leiste88 = f => { w.document.getElementById("inhalt").appendChild(ablage88); ablage88.innerHTML = w.abfahrtHtml(f); return ablage88; };
+    const rechteck = el => el.getBoundingClientRect();
+    // Überlappen sich zwei Uhrzeiten, oder ragt eine aus der Zeitleiste?
+    const achsePasst88 = k => {
+      const zl = rechteck(k.querySelector(".zeitleiste")), u = [...k.querySelectorAll(".zeitachse .uhrzeit")].map(rechteck);
+      return u.length > 0 && u.every((r, i) => r.left >= zl.left - 0.5 && r.right <= zl.right + 0.5 && (i === 0 || r.left >= u[i - 1].right + 2));
+    };
+    // Lage eines Strichs bzw. einer Uhrzeit: Mitte, linke oder rechte Kante (px ab dem Rand der Zeitleiste)
+    // Am Morgen des Fahrtags (08:00), damit auch lange Rückfahrten noch vor uns liegen
+    const T88 = zeit(D, "08:00");
+    const fahrt88 = async (rueckfahrt, om = gewitterAb1645(), jetzt = T88) => { wetterDaten(rueckfahrt ? { rueckfahrt } : {}); return (await laden(om, undefined, jetzt)).fahrten[1]; };
+    let f88 = await fahrt88(null);
+    let k88 = leiste88(f88);
+    const zl88 = () => rechteck(k88.querySelector(".zeitleiste"));
+    const slots88 = () => [...k88.querySelectorAll(".zeitleiste .slot")];
+    // Trennlinien: Mitte der Lücke zwischen zwei Feldern, an den Rändern der Rand der Zeitleiste
+    const trennlinien88 = () => { const s = slots88().map(rechteck), z = zl88(); return [z.left, ...s.slice(0, -1).map((r, i) => (r.right + s[i + 1].left) / 2), z.right]; };
+    gleich("375 pt: Zeitleiste 311 px breit, 8 Felder je ca. 37 × 16 px (sichtbar), 2 px Abstand", [Math.round(zl88().width), slots88().length, Math.round(rechteck(slots88()[0]).width),
+      Math.round(rechteck(slots88()[0]).height), Math.round(rechteck(slots88()[1]).left - rechteck(slots88()[0]).right)], [311, 8, 37, 16, 2]);
+    const striche88 = () => [...k88.querySelectorAll(".zeitachse .strich")];
+    const mitte = r => (r.left + r.right) / 2;
+    wahr("Ein Strich an jeder Trennlinie (Mitte der Lücke zwischen zwei Feldern) und an beiden Rändern (±1 px)",
+      striche88().length === 9 && trennlinien88().every((x, i) => { const r = rechteck(striche88()[i]); return i === 0 ? Math.abs(r.left - x) < 1 : i === 8 ? Math.abs(r.right - x) < 1 : Math.abs(mitte(r) - x) < 1; }),
+      striche88().map(s => Math.round(mitte(rechteck(s)))).join(" ") + " / " + trennlinien88().map(Math.round).join(" "));
+    const uhrEl88 = () => [...k88.querySelectorAll(".zeitachse .uhrzeit")];
+    gleich("Uhrzeiten mittig unter ihrem langen Strich, links- bzw. rechtsbündig am Rand; lange Striche länger als kurze",
+      [uhrEl88().map(u => u.textContent), uhrEl88().map((u, i) => {
+        const r = rechteck(u), s = rechteck(striche88()[i * 2]);
+        return i === 0 ? Math.abs(r.left - s.left) < 1 : i === 4 ? Math.abs(r.right - s.right) < 1 : Math.abs(mitte(r) - mitte(s)) < 1;
+      }), rechteck(striche88()[0]).height > rechteck(striche88()[1]).height, uhrEl88().every(u => rechteck(u).top >= rechteck(striche88()[0]).bottom)],
+      [["15:30", "16:00", "16:30", "17:00", "17:30"], [true, true, true, true, true], true, true]);
+    wahr("375 pt: Uhrzeiten überlappen sich nicht und ragen nicht aus der Zeitleiste (8 Felder)", achsePasst88(k88));
+    f88 = await fahrt88({ von: "15:15", bis: "16:15", abfahrtAn: true, abfahrt: "15:15", dauer: 60 }, aendern(ruhig(), "weather_code", D, "15:45", "16:45", 95));
+    k88 = leiste88(f88);
+    gleich("Rand auf :15/:45: dort keine Uhrzeit, nur der Strich", [uhrEl88().map(u => u.textContent), striche88().length], [["15:00", "15:30", "16:00", "16:30"], 9]);
+    wahr("… und keine Überlappung", achsePasst88(k88));
+    for (const [bis, n] of [["19:00", 16], ["20:00", 20], ["21:00", 24]]) {
+      f88 = await fahrt88({ von: "16:00", bis, abfahrtAn: true, abfahrt: "16:00", dauer: 60 });
+      k88 = leiste88(f88);
+      wahr("375 pt, Fahrzeit 16:00–" + bis + " (" + n + " Felder): keine Überlappung, " + (n > 16 ? "nur volle Stunden" : "halbe Stunden"),
+        slots88().length === n && achsePasst88(k88) && uhrEl88().every(u => n > 16 ? u.textContent.endsWith(":00") : /:(00|30)$/.test(u.textContent)),
+        slots88().length + " Felder: " + uhrEl88().map(u => u.textContent + " " + Math.round(rechteck(u).left) + "–" + Math.round(rechteck(u).right)).join(", "));
+    }
+
+    // Balken „geplant“ und „beste“
+    const balken88 = () => [...k88.querySelectorAll(".zeitbalken")].map(b => b.className.replace("zeitbalken ", "") + ": " + b.querySelector(".balken-text").textContent);
+    // Lage eines Balkens: Anfang und Ende auf den Trennlinien der Felder (±1 px); Beschriftung innerhalb der Zeitleiste
+    const balkenLage88 = (art, vonFeld, bisFeld) => {
+      const b = k88.querySelector(".zeitbalken." + art), r = rechteck(b.querySelector(".balken")), t = trennlinien88();
+      return Math.abs(r.left - t[vonFeld]) <= 1 && Math.abs(r.right - t[bisFeld]) <= 1;
+    };
+    const textLage88 = art => { const b = k88.querySelector(".zeitbalken." + art), r = rechteck(b.querySelector(".balken")), x = rechteck(b.querySelector(".balken-text"));
+      return Math.abs(x.left - r.left) <= 1 ? "links" : Math.abs(x.right - r.right) <= 1 ? "rechts" : "anders"; };
+    const nichtsUeber88 = () => { const zl = zl88(); return [...k88.querySelectorAll(".zeitbalken .balken, .zeitbalken .balken-text")].every(e => { const r = rechteck(e); return r.left >= zl.left - 0.5 && r.right <= zl.right + 0.5; }); };
+    // a) Geplant 16:00, beste 15:45 (Gewitter ab 16:45)
+    f88 = await fahrt88(null);
+    k88 = leiste88(f88);
+    gleich("Geplant und beste verschieden: grau „geplant 16:00–17:00“ (Felder 3–6), Textfarbe „beste 15:45–16:45“ (Felder 2–5), Beschriftung linksbündig am Balkenanfang; keine Umrandung der Felder mehr",
+      [balken88(), balkenLage88("geplant", 2, 6), balkenLage88("beste", 1, 5), textLage88("geplant"), textLage88("beste"), nichtsUeber88(),
+        slots88().some(s => w.getComputedStyle(s).boxShadow !== "none")],
+      [["geplant: geplant 16:00–17:00", "beste: beste 15:45–16:45"], true, true, "links", "links", true, false]);
+    // b) Beste gleich geplant: nur der graue Balken mit „· beste“ (Gewitter 15:30–16:00 und 17:00–17:30, Böen 45 km/h um 16:30)
+    const gewitterRand88 = () => aendern(aendern(ruhig(), "weather_code", D, "15:30", "16:00", 95), "weather_code", D, "17:00", "17:30", 95);
+    f88 = await fahrt88(null, aendern(gewitterRand88(), "wind_gusts_10m", D, "16:30", "16:45", 45));
+    k88 = leiste88(f88);
+    gleich("Beide gleich (geplant ist die beste Abfahrt): nur grau „geplant 16:00–17:00 · beste“", [f88.abfahrt.beste.minuten, balken88(), balkenLage88("geplant", 2, 6)],
+      [h88("16:00"), ["geplant: geplant 16:00–17:00 · beste"], true]);
+    // c) Abfahrt heute verschoben (16:15 statt 16:00): „heute 16:15–17:15“, Felder um das verschobene Zeitfenster
+    localStorage.setItem("radkm-test-heute-abfahrt", JSON.stringify({ datum: D, hinfahrt: null, rueckfahrt: "16:15" }));
+    f88 = await fahrt88(null, gewitterAb1645());
+    k88 = leiste88(f88);
+    gleich("Verschobene Abfahrt: grau „heute 16:15–17:15“, weiß die beste Abfahrt", [f88.zeit.verschoben, balken88(), balkenLage88("geplant", 2, 6), nichtsUeber88()],
+      [true, ["geplant: heute 16:15–17:15", "beste: beste 15:45–16:45"], true, true]);
+    localStorage.removeItem("radkm-test-heute-abfahrt");
+    // d) Ohne übliche Abfahrt: grau die Fahrzeit (von–bis), weiß die beste
+    f88 = await fahrt88({ von: "16:00", bis: "17:30", abfahrtAn: false, abfahrt: "16:00", dauer: 60 });
+    k88 = leiste88(f88);
+    gleich("Ohne übliche Abfahrt: grau „Fahrzeit 16:00–17:30“ (Felder 3–8), „beste 15:45–16:45“ (Felder 2–5)", [balken88(), balkenLage88("geplant", 2, 8), balkenLage88("beste", 1, 5)],
+      [["geplant: Fahrzeit 16:00–17:30", "beste: beste 15:45–16:45"], true, true]);
+    // e) Beste weit rechts: Beschriftung rechtsbündig am Balkenende, nichts läuft über (Dauer 15 min, nur 18:45–19:00 ohne Gewitter)
+    const rechts88 = om => aendern(aendern(om, "weather_code", D, "15:30", "18:45", 95), "weather_code", D, "19:00", "19:30", 95);
+    f88 = await fahrt88({ von: "16:00", bis: "19:00", abfahrtAn: true, abfahrt: "16:00", dauer: 15 }, rechts88(ruhig()));
+    k88 = leiste88(f88);
+    gleich("Beste weit rechts (18:45–19:00, Feld 14 von 16): Beschriftung passt nicht linksbündig und endet rechtsbündig am Balkenende; nichts läuft rechts über; „geplant“ bleibt linksbündig",
+      [balken88(), balkenLage88("geplant", 2, 3), balkenLage88("beste", 13, 14), textLage88("beste"), nichtsUeber88(), textLage88("geplant")],
+      [["geplant: geplant 16:00–16:15", "beste: beste 18:45–19:00"], true, true, "rechts", true, "links"]);
+    // Die Schätzung der Breite (7 px je Zeichen) ist nicht zu knapp
+    wahr("Beschriftungen höchstens so breit wie geschätzt (Zeichen × 7 px)", [...k88.querySelectorAll(".balken-text")].every(t => rechteck(t).width <= t.textContent.length * 7),
+      [...k88.querySelectorAll(".balken-text")].map(t => t.textContent + ": " + Math.round(rechteck(t).width) + " px").join(", "));
+    gleich("Ausrichtung aus der Logik: links, solange die Beschriftung bis zum Rand passt; sonst rechts am Balkenende; ist der Balken zu kurz dafür, links",
+      [[0.5, 0.25], [0.8, 0.1], [0.8, 0.2], [0.05, 0.05], [0.9, 0.05]].map(([lage, breite]) => w.zeitbalkenAusrichtung({ lage, breite, text: "beste 18:45–19:00" })),
+      ["links", "rechts", "rechts", "links", "rechts"]);
+    // f) Kontrast der Balken zur Karte (mind. 3:1) und der Beschriftungen (mind. 4,5:1) im Farbschema dieses Laufs
+    const rgb88 = c => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const leucht88 = c => { const [r, g, b] = rgb88(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const kontrast88 = (a, b) => { const [x, y] = [leucht88(a), leucht88(b)].sort((p, q) => q - p); return Math.round((x + 0.05) / (y + 0.05) * 100) / 100; };
+    const karte88 = w.getComputedStyle(ablage88).backgroundColor;
+    const k88b = ["geplant", "beste"].map(art => { const b = k88.querySelector(".zeitbalken." + art);
+      return [kontrast88(w.getComputedStyle(b.querySelector(".balken")).backgroundColor, karte88), kontrast88(w.getComputedStyle(b.querySelector(".balken-text")).color, karte88)]; });
+    wahr("Kontrast zur Karte (" + (w.matchMedia("(prefers-color-scheme: dark)").matches ? "dunkel" : "hell") + "): Balken mind. 3:1, Beschriftung mind. 4,5:1; „beste“ in der Textfarbe, „geplant“ grau",
+      k88b.every(([b, t]) => b >= 3 && t >= 4.5) && w.getComputedStyle(k88.querySelector(".zeitbalken.beste .balken")).backgroundColor === w.getComputedStyle(w.document.body).color, JSON.stringify(k88b));
+
+    // Feld antippen: Zeile zur Viertelstunde (Starkregen 8,4 mm/h und Böen 52 km/h um 16:00, etwas Regen um 16:45)
+    let om88 = aendern(ruhig(), "precipitation", D, "16:00", "16:15", 2.1);
+    om88 = aendern(om88, "wind_gusts_10m", D, "16:00", "16:15", 52);
+    om88 = aendern(om88, "precipitation", D, "16:45", "17:00", 0.1);
+    f88 = await fahrt88(null, om88);
+    k88 = leiste88(f88);
+    gleich("Je Feld alle Gründe und der Niederschlag; „grund“ bleibt der erste Grund (für „meiden“ und die Texte)",
+      [f88.abfahrt.felder.map(x => [w.uhrzeitAus(x.minuten), x.farbe, x.gruende.map(g => g.text), x.niederschlag]).filter(x => x[2].length || x[3]),
+        f88.abfahrt.felder.every(x => x.grund === (x.gruende[0] || null))],
+      [[["16:00", "rot", ["Starkregen 8,4 mm/h", "Böen 52 km/h"], 2.1], ["16:45", "gruen", [], 0.1]], true]);
+    const detail88 = () => k88.querySelector(".feld-detail");
+    const detailText88 = () => detail88().textContent.replace(/\u00a0/g, " ");
+    const gewaehlt88 = () => slots88().map((b, i) => b.classList.contains("gewaehlt") || b.getAttribute("aria-pressed") === "true" ? i : null).filter(i => i !== null);
+    gleich("Zu Beginn: keine Zeile, kein Feld gewählt; die Zeile steht unter Achse und Balken, direkt über dem Satz zur Abfahrt; aria-live",
+      [detailText88(), gewaehlt88(), detail88().previousElementSibling.classList.contains("zeitbalken"), detail88().nextElementSibling.className,
+        detail88().getAttribute("aria-live"), slots88().every(b => b.getAttribute("aria-pressed") === "false")],
+      ["", [], true, "abfahrt-text", "polite", true]);
+    slots88()[2].click();
+    gleich("Tippen auf das Feld 16:00: „16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h“, das Feld hervorgehoben (Rahmen, aria-pressed)",
+      [detailText88(), gewaehlt88(), slots88()[2].classList.contains("gewaehlt"), w.getComputedStyle(slots88()[2]).boxShadow !== "none", w.getComputedStyle(slots88()[3]).boxShadow],
+      ["16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h", [2], true, true, "none"]);
+    slots88()[4].click();
+    gleich("Ein anderes Feld wechselt die Zeile: „16:30–16:45: grün · trocken“", [detailText88(), gewaehlt88()], ["16:30–16:45: grün · trocken", [4]]);
+    slots88()[5].click();
+    gleich("… grün mit etwas Niederschlag: „kaum Regen“", [detailText88(), gewaehlt88()], ["16:45–17:00: grün · kaum Regen", [5]]);
+    gleich("Zahl und Einheit durch geschütztes Leerzeichen verbunden (kein Umbruch in „8,4 mm/h“)", (slots88()[2].click(), detail88().textContent.includes("8,4\u00a0mm/h") && detail88().textContent.includes("52\u00a0km/h")), true);
+    slots88()[5].click();
+    slots88()[5].click();
+    gleich("Erneutes Tippen auf dasselbe Feld schließt die Zeile", [detailText88(), gewaehlt88()], ["", []]);
+    gleich("Gesamtzeile und Daten unverändert (nichts gespeichert)", [k88.querySelector(".abfahrt-text").textContent.startsWith("🕒 "), localStorage.getItem("radkm-test-heute-abfahrt")], [true, null]);
+    // VoiceOver: Gruppe mit Schaltflächen je Feld, Beschreibung der Gruppe ist der Satz zur Abfahrt
+    const gruppe88 = k88.querySelector(".zeitleiste");
+    gleich("VoiceOver: Gruppe (statt Bild) mit Namen, beschrieben durch den Satz zur Abfahrt (ab.text); Schaltflächen je Feld mit Zeitraum, Farbe und Gründen in Worten",
+      [gruppe88.getAttribute("role"), gruppe88.getAttribute("aria-label"), w.document.getElementById(gruppe88.getAttribute("aria-describedby")).textContent === "🕒 " + f88.abfahrt.text,
+        slots88().every(b => b.tagName === "BUTTON" && b.type === "button"), slots88()[2].getAttribute("aria-label"), slots88()[4].getAttribute("aria-label"), slots88()[5].getAttribute("aria-label"),
+        !!k88.querySelector(".zeitachse").getAttribute("aria-hidden"), [...k88.querySelectorAll(".zeitbalken .balken")].every(b => b.getAttribute("aria-hidden") === "true")],
+      ["group", "Ampel je Viertelstunde von 15:30 bis 17:30", true, true,
+        "16:00 bis 16:15, rot: Starkregen 8,4 Millimeter pro Stunde, Böen 52 Kilometer pro Stunde", "16:30 bis 16:45, grün: trocken", "16:45 bis 17:00, grün: kaum Regen", true, true]);
+    gleich("Texte für VoiceOver: Prozent, Grad; ohne Vorhersage „keine Vorhersage“",
+      [w.feldDetail({ minuten: 960, farbe: "gelb", niederschlag: 0, gruende: [{ text: "70 % Regen", zeit: null }, { text: "Frost (−1,5 °C)", zeit: null }, { text: "Böen 45 km/h", zeit: null }] }),
+        w.feldDetail({ minuten: 960, farbe: null, niederschlag: null, gruende: [] })],
+      [{ text: "16:00–16:15: gelb · 70 % Regen, Frost (−1,5 °C)", vorlesen: "16:00 bis 16:15, gelb: 70 Prozent Regen, Frost (−1,5 Grad)" },
+        { text: "16:00–16:15: keine Vorhersage", vorlesen: "16:00 bis 16:15: keine Vorhersage" }]);
+    // Tippfläche mind. 44 pt hoch (unsichtbar über und unter dem Feld), ohne das Aussehen zu ändern
+    ablage88.scrollIntoView({ block: "center" });
+    const r88 = rechteck(slots88()[2]), nach88 = w.getComputedStyle(slots88()[2], "::after");
+    const treffer88 = dy => w.document.elementFromPoint(mitte(r88), dy < 0 ? r88.top + dy : r88.bottom + dy);
+    gleich("Tippfläche: sichtbar 16 px hoch, getippt wird 44 px hoch (je 14 px darüber und darunter, auch auf der Achse); die Lücke zwischen zwei Feldern gehört zu einem Feld",
+      [Math.round(r88.height), Math.round(r88.height - parseFloat(nach88.top) - parseFloat(nach88.bottom)), treffer88(-13) === slots88()[2], treffer88(13) === slots88()[2],
+        treffer88(-16) === slots88()[2], w.document.elementFromPoint(r88.right + 1, r88.top + 8).classList.contains("slot")],
+      [16, 44, true, true, false, true]);
+    // Beim Neuzeichnen ist die Zeile wieder zu (im Reiter Wetter, Uhr auf 08:00 am Fahrtag)
+    const nowEcht88 = w.Date.now;
+    w.Date.now = () => T88;
+    w.eval("aktiverTab = 'wetter'; zeichnen()");
+    const reiterSlot88 = () => w.document.querySelector("#inhalt .abfahrt .zeitleiste .slot.rot");
+    reiterSlot88().click();
+    const offen88 = w.document.querySelector("#inhalt .abfahrt .feld-detail").textContent.replace(/\u00a0/g, " ");
+    w.eval("zeichnen()");
+    gleich("Im Reiter: Antippen zeigt die Zeile; nach dem Neuzeichnen ist sie wieder zu und kein Feld gewählt",
+      [offen88, w.document.querySelector("#inhalt .abfahrt .feld-detail").textContent, w.document.querySelectorAll("#inhalt .zeitleiste .slot.gewaehlt").length],
+      ["16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h", "", 0]);
+    w.Date.now = nowEcht88;
+    ablage88.remove();
+    Object.assign(w.frameElement.style, rahmen88);
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");
   } catch (e) {
     zeile(false, "Unerwarteter Fehler: " + e.message, e.stack);
