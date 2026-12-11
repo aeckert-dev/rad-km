@@ -163,7 +163,7 @@ function fahrtKarte(f, alt) {
       '<div style="margin-top:6px">👕 Kleidung</div><div class="klein">' + gefuehltZeileHtml(f, b.werte.gefuehlt) + '</div>' + kleidungBereicheHtml(f.kleidung) +
       fahrtHinweisHtml(f.kleidung) +
       (f.wind ? windHtml(f.wind) : "") +
-      (f.abfahrt && f.abfahrt.zeigen ? abfahrtHtml(f.abfahrt, f.fahrt.dauer) : "");
+      (f.abfahrt && f.abfahrt.zeigen ? abfahrtHtml(f) : "");
   }
   return html + (f.heute ? heuteFahrtHtml(f) : "") + '</div>';
 }
@@ -372,13 +372,23 @@ function kleidungBereicheHtml(kl) {
     (kl.regenBereiche.includes(b) ? ' <span title="wegen Regen angepasst">☔</span>' : "") + '</dd>').join("") + '</dl>' +
     (kl.regenBereiche.length ? '<div class="klein">☔ wegen Regen angepasst: Regenzeug dazu, bei mehreren Teilen eine Schicht weniger (Zwiebelprinzip)</div>' : "");
 }
-// Zeitleiste der Viertelstunden (Farbe der Ampel), die beste Fahrt umrandet, darunter der Satz zur Abfahrt
-function abfahrtHtml(ab, dauer) {
-  const erste = ab.felder[0].minuten, letzte = ab.felder[ab.felder.length - 1].minuten + 15;
+// Lage auf der Zeitleiste als CSS-Prozentwert (Anteil 0 … 1)
+const prozent = x => Math.round(Math.min(Math.max(x, 0), 1) * 10000) / 100 + "%";
+// Achse unter der Zeitleiste (ab 5j, B23): Striche an den Trennlinien, lange
+// Striche an vollen und halben Stunden, Uhrzeiten nach zeitachse()
+function zeitachseHtml(achse) {
+  return '<div class="zeitachse" aria-hidden="true">' +
+    achse.striche.map(s => '<span class="strich' + (s.lang ? " lang" : "") + (s.rand ? " " + s.rand : "") + '" style="left:' + prozent(s.lage) + '"></span>').join("") +
+    achse.uhrzeiten.map(u => '<span class="uhrzeit ' + u.ausrichtung + '" style="left:' + prozent(u.lage) + '">' + uhrzeitAus(u.minuten) + '</span>').join("") + '</div>';
+}
+// Zeitleiste der Viertelstunden (Farbe der Ampel) mit Achse, die beste Fahrt umrandet, darunter der Satz zur Abfahrt
+function abfahrtHtml(f) {
+  const ab = f.abfahrt, dauer = f.fahrt.dauer;
+  const erste = ab.felder[0].minuten, ende = ab.felder[ab.felder.length - 1].minuten + 15;
   const imBesten = m => m >= ab.beste.minuten && m < ab.beste.minuten + dauer;
   return '<div class="abfahrt"><div class="zeitleiste" role="img" aria-label="' + esc(ab.text) + '">' +
     ab.felder.map(x => '<span class="slot ' + (x.farbe || "leer") + (imBesten(x.minuten) ? " beste" : "") + '"></span>').join("") + '</div>' +
-    '<div class="zeitachse"><span>' + uhrzeitAus(erste) + '</span><span>' + uhrzeitAus(Math.round((erste + letzte) / 30) * 15) + '</span><span>' + uhrzeitAus(letzte) + '</span></div>' +
+    zeitachseHtml(zeitachse(erste, ende)) +
     '<div>🕒 ' + esc(ab.text) + '</div></div>';
 }
 
