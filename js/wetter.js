@@ -724,6 +724,11 @@ function abfahrtsfenster(orteDaten, warnungen, datum, f, g, jetzt = null) {
   return abfahrtenPruefen(orteDaten, warnungen, datum, g, { erste: von - 30, letzte: bis + 30 - f.dauer, fahrVon: von, fahrBis: bis, dauer: f.dauer,
     ueblich: ab === null ? null : minutenAus(ab), jetzt });
 }
+// Zustand einer Abfahrt bzw. Viertelstunde in Worten: bei Grün „trocken“ bzw.
+// „kaum Regen“, sonst die ersten zwei Gründe
+function zustandText(farbe, gruende, niederschlag) {
+  return farbe === "gruen" ? (niederschlag > 0 ? "kaum Regen" : "trocken") : gruende.slice(0, 2).map(grundText).join(", ");
+}
 // Abfahrten "erste" … "letzte" (Minuten nach Mitternacht am Tag "datum") mit der
 // Dauer "dauer"; "fahrVon"/"fahrBis" ist die eigentliche Fahrzeit, "ueblich" die
 // übliche Abfahrt (null = keine). Mit "jetzt" zählen nur kommende Abfahrten.
@@ -737,7 +742,9 @@ function abfahrtenPruefen(orteDaten, warnungen, datum, g, r) {
   const felder = [];
   for (let m = r.erste; m < r.letzte + r.dauer; m += 15) {
     const b = fahrtBewerten(orteDaten, warnungen, t(m), t(m + 15), g);
-    felder.push({ minuten: m, farbe: b ? b.farbe : null, grund: b && b.gruende.length ? b.gruende[0] : null });
+    // Ab 5j alle Gründe und der Niederschlag (für die Zeile beim Antippen); "grund" bleibt der erste
+    felder.push({ minuten: m, farbe: b ? b.farbe : null, grund: b && b.gruende.length ? b.gruende[0] : null,
+      gruende: b ? b.gruende : [], niederschlag: b ? b.werte.niederschlag : null });
   }
   const von = r.fahrVon, bis = r.fahrBis, ueblichMin = r.ueblich;
   const ueblich = ueblichMin !== null && kommend(ueblichMin) ? kandidaten.find(k => k.minuten === ueblichMin) || bewerten(ueblichMin) : null;
@@ -753,8 +760,7 @@ function abfahrtenPruefen(orteDaten, warnungen, datum, g, r) {
     else meiden.push({ von: x.minuten, bis: x.minuten + 15, grund: x.grund });
   });
   const zeigen = felder.some(x => x.minuten >= von && x.minuten < bis && x.farbe && x.farbe !== "gruen") || (!!ueblich && ueblich.bewertung.farbe !== "gruen");
-  const zustand = k => k.bewertung.farbe === "gruen" ? (k.bewertung.werte.niederschlag > 0 ? "kaum Regen" : "trocken")
-    : k.bewertung.gruende.slice(0, 2).map(grundText).join(", ");
+  const zustand = k => zustandText(k.bewertung.farbe, k.bewertung.gruende, k.bewertung.werte.niederschlag);
   let text = null;
   if (ueblich) {
     if (beste.minuten !== ueblich.minuten && beste.kosten < ueblich.kosten) {
@@ -822,6 +828,21 @@ function zeitachse(erste, ende) {
   });
   uhrzeiten.sort((a, b) => a.minuten - b.minuten);
   return { erste, ende, takt, striche, uhrzeiten };
+}
+// Zeile zu einer Viertelstunde der Zeitleiste (beim Antippen): "text" für die
+// Anzeige („16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h“, „16:30–16:45:
+// grün · trocken“), "vorlesen" für VoiceOver („16:00 bis 16:15, rot: Starkregen
+// 8,4 Millimeter pro Stunde, Böen 52 Kilometer pro Stunde“). Ohne Vorhersage
+// „keine Vorhersage“.
+function feldDetail(x) {
+  const von = uhrzeitAus(x.minuten), bis = uhrzeitAus(x.minuten + 15);
+  if (!x.farbe) return { text: von + "–" + bis + ": keine Vorhersage", vorlesen: von + " bis " + bis + ": keine Vorhersage" };
+  const zustand = zustandText(x.farbe, x.gruende, x.niederschlag);
+  return { text: von + "–" + bis + ": " + FARBWORT[x.farbe] + " · " + zustand, vorlesen: von + " bis " + bis + ", " + FARBWORT[x.farbe] + ": " + vorlesbar(zustand) };
+}
+// Einheiten für VoiceOver ausgeschrieben
+function vorlesbar(text) {
+  return text.replace(/mm\/h/g, "Millimeter pro Stunde").replace(/km\/h/g, "Kilometer pro Stunde").replace(/ %/g, " Prozent").replace(/ °C/g, " Grad");
 }
 // Geschätzte Breite eines Zeichens der Beschriftung eines Balkens in px (12 px,
 // eher zu breit gerechnet; Ziffern sind am breitesten)

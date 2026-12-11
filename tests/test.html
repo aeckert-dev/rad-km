@@ -6754,9 +6754,10 @@ async function start() {
     let k88 = leiste88(f88);
     const zl88 = () => rechteck(k88.querySelector(".zeitleiste"));
     const slots88 = () => [...k88.querySelectorAll(".zeitleiste .slot")];
-    const trennlinien88 = () => { const s = slots88().map(rechteck); return [s[0].left, ...s.map(r => r.right)]; };
-    gleich("375 pt: Zeitleiste 311 px breit, 8 Felder je ca. 39 × 16 px (sichtbar), 2 px Abstand", [Math.round(zl88().width), slots88().length, Math.round(rechteck(slots88()[0]).width),
-      Math.round(rechteck(slots88()[0]).height), w.getComputedStyle(slots88()[0]).borderRightWidth], [311, 8, 39, 16, "1px"]);
+    // Trennlinien: Mitte der Lücke zwischen zwei Feldern, an den Rändern der Rand der Zeitleiste
+    const trennlinien88 = () => { const s = slots88().map(rechteck), z = zl88(); return [z.left, ...s.slice(0, -1).map((r, i) => (r.right + s[i + 1].left) / 2), z.right]; };
+    gleich("375 pt: Zeitleiste 311 px breit, 8 Felder je ca. 37 × 16 px (sichtbar), 2 px Abstand", [Math.round(zl88().width), slots88().length, Math.round(rechteck(slots88()[0]).width),
+      Math.round(rechteck(slots88()[0]).height), Math.round(rechteck(slots88()[1]).left - rechteck(slots88()[0]).right)], [311, 8, 37, 16, 2]);
     const striche88 = () => [...k88.querySelectorAll(".zeitachse .strich")];
     const mitte = r => (r.left + r.right) / 2;
     wahr("Ein Strich an jeder Trennlinie (Mitte der Lücke zwischen zwei Feldern) und an beiden Rändern (±1 px)",
@@ -6839,6 +6840,70 @@ async function start() {
       return [kontrast88(w.getComputedStyle(b.querySelector(".balken")).backgroundColor, karte88), kontrast88(w.getComputedStyle(b.querySelector(".balken-text")).color, karte88)]; });
     wahr("Kontrast zur Karte (" + (w.matchMedia("(prefers-color-scheme: dark)").matches ? "dunkel" : "hell") + "): Balken mind. 3:1, Beschriftung mind. 4,5:1; „beste“ in der Textfarbe, „geplant“ grau",
       k88b.every(([b, t]) => b >= 3 && t >= 4.5) && w.getComputedStyle(k88.querySelector(".zeitbalken.beste .balken")).backgroundColor === w.getComputedStyle(w.document.body).color, JSON.stringify(k88b));
+
+    // Feld antippen: Zeile zur Viertelstunde (Starkregen 8,4 mm/h und Böen 52 km/h um 16:00, etwas Regen um 16:45)
+    let om88 = aendern(ruhig(), "precipitation", D, "16:00", "16:15", 2.1);
+    om88 = aendern(om88, "wind_gusts_10m", D, "16:00", "16:15", 52);
+    om88 = aendern(om88, "precipitation", D, "16:45", "17:00", 0.1);
+    f88 = await fahrt88(null, om88);
+    k88 = leiste88(f88);
+    gleich("Je Feld alle Gründe und der Niederschlag; „grund“ bleibt der erste Grund (für „meiden“ und die Texte)",
+      [f88.abfahrt.felder.map(x => [w.uhrzeitAus(x.minuten), x.farbe, x.gruende.map(g => g.text), x.niederschlag]).filter(x => x[2].length || x[3]),
+        f88.abfahrt.felder.every(x => x.grund === (x.gruende[0] || null))],
+      [[["16:00", "rot", ["Starkregen 8,4 mm/h", "Böen 52 km/h"], 2.1], ["16:45", "gruen", [], 0.1]], true]);
+    const detail88 = () => k88.querySelector(".feld-detail");
+    const detailText88 = () => detail88().textContent.replace(/\u00a0/g, " ");
+    const gewaehlt88 = () => slots88().map((b, i) => b.classList.contains("gewaehlt") || b.getAttribute("aria-pressed") === "true" ? i : null).filter(i => i !== null);
+    gleich("Zu Beginn: keine Zeile, kein Feld gewählt; die Zeile steht unter Achse und Balken, direkt über dem Satz zur Abfahrt; aria-live",
+      [detailText88(), gewaehlt88(), detail88().previousElementSibling.classList.contains("zeitbalken"), detail88().nextElementSibling.className,
+        detail88().getAttribute("aria-live"), slots88().every(b => b.getAttribute("aria-pressed") === "false")],
+      ["", [], true, "abfahrt-text", "polite", true]);
+    slots88()[2].click();
+    gleich("Tippen auf das Feld 16:00: „16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h“, das Feld hervorgehoben (Rahmen, aria-pressed)",
+      [detailText88(), gewaehlt88(), slots88()[2].classList.contains("gewaehlt"), w.getComputedStyle(slots88()[2]).boxShadow !== "none", w.getComputedStyle(slots88()[3]).boxShadow],
+      ["16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h", [2], true, true, "none"]);
+    slots88()[4].click();
+    gleich("Ein anderes Feld wechselt die Zeile: „16:30–16:45: grün · trocken“", [detailText88(), gewaehlt88()], ["16:30–16:45: grün · trocken", [4]]);
+    slots88()[5].click();
+    gleich("… grün mit etwas Niederschlag: „kaum Regen“", [detailText88(), gewaehlt88()], ["16:45–17:00: grün · kaum Regen", [5]]);
+    gleich("Zahl und Einheit durch geschütztes Leerzeichen verbunden (kein Umbruch in „8,4 mm/h“)", (slots88()[2].click(), detail88().textContent.includes("8,4\u00a0mm/h") && detail88().textContent.includes("52\u00a0km/h")), true);
+    slots88()[5].click();
+    slots88()[5].click();
+    gleich("Erneutes Tippen auf dasselbe Feld schließt die Zeile", [detailText88(), gewaehlt88()], ["", []]);
+    gleich("Gesamtzeile und Daten unverändert (nichts gespeichert)", [k88.querySelector(".abfahrt-text").textContent.startsWith("🕒 "), localStorage.getItem("radkm-test-heute-abfahrt")], [true, null]);
+    // VoiceOver: Gruppe mit Schaltflächen je Feld, Beschreibung der Gruppe ist der Satz zur Abfahrt
+    const gruppe88 = k88.querySelector(".zeitleiste");
+    gleich("VoiceOver: Gruppe (statt Bild) mit Namen, beschrieben durch den Satz zur Abfahrt (ab.text); Schaltflächen je Feld mit Zeitraum, Farbe und Gründen in Worten",
+      [gruppe88.getAttribute("role"), gruppe88.getAttribute("aria-label"), w.document.getElementById(gruppe88.getAttribute("aria-describedby")).textContent === "🕒 " + f88.abfahrt.text,
+        slots88().every(b => b.tagName === "BUTTON" && b.type === "button"), slots88()[2].getAttribute("aria-label"), slots88()[4].getAttribute("aria-label"), slots88()[5].getAttribute("aria-label"),
+        !!k88.querySelector(".zeitachse").getAttribute("aria-hidden"), [...k88.querySelectorAll(".zeitbalken .balken")].every(b => b.getAttribute("aria-hidden") === "true")],
+      ["group", "Ampel je Viertelstunde von 15:30 bis 17:30", true, true,
+        "16:00 bis 16:15, rot: Starkregen 8,4 Millimeter pro Stunde, Böen 52 Kilometer pro Stunde", "16:30 bis 16:45, grün: trocken", "16:45 bis 17:00, grün: kaum Regen", true, true]);
+    gleich("Texte für VoiceOver: Prozent, Grad; ohne Vorhersage „keine Vorhersage“",
+      [w.feldDetail({ minuten: 960, farbe: "gelb", niederschlag: 0, gruende: [{ text: "70 % Regen", zeit: null }, { text: "Frost (−1,5 °C)", zeit: null }, { text: "Böen 45 km/h", zeit: null }] }),
+        w.feldDetail({ minuten: 960, farbe: null, niederschlag: null, gruende: [] })],
+      [{ text: "16:00–16:15: gelb · 70 % Regen, Frost (−1,5 °C)", vorlesen: "16:00 bis 16:15, gelb: 70 Prozent Regen, Frost (−1,5 Grad)" },
+        { text: "16:00–16:15: keine Vorhersage", vorlesen: "16:00 bis 16:15: keine Vorhersage" }]);
+    // Tippfläche mind. 44 pt hoch (unsichtbar über und unter dem Feld), ohne das Aussehen zu ändern
+    ablage88.scrollIntoView({ block: "center" });
+    const r88 = rechteck(slots88()[2]), nach88 = w.getComputedStyle(slots88()[2], "::after");
+    const treffer88 = dy => w.document.elementFromPoint(mitte(r88), dy < 0 ? r88.top + dy : r88.bottom + dy);
+    gleich("Tippfläche: sichtbar 16 px hoch, getippt wird 44 px hoch (je 14 px darüber und darunter, auch auf der Achse); die Lücke zwischen zwei Feldern gehört zu einem Feld",
+      [Math.round(r88.height), Math.round(r88.height - parseFloat(nach88.top) - parseFloat(nach88.bottom)), treffer88(-13) === slots88()[2], treffer88(13) === slots88()[2],
+        treffer88(-16) === slots88()[2], w.document.elementFromPoint(r88.right + 1, r88.top + 8).classList.contains("slot")],
+      [16, 44, true, true, false, true]);
+    // Beim Neuzeichnen ist die Zeile wieder zu (im Reiter Wetter, Uhr auf 08:00 am Fahrtag)
+    const nowEcht88 = w.Date.now;
+    w.Date.now = () => T88;
+    w.eval("aktiverTab = 'wetter'; zeichnen()");
+    const reiterSlot88 = () => w.document.querySelector("#inhalt .abfahrt .zeitleiste .slot.rot");
+    reiterSlot88().click();
+    const offen88 = w.document.querySelector("#inhalt .abfahrt .feld-detail").textContent.replace(/\u00a0/g, " ");
+    w.eval("zeichnen()");
+    gleich("Im Reiter: Antippen zeigt die Zeile; nach dem Neuzeichnen ist sie wieder zu und kein Feld gewählt",
+      [offen88, w.document.querySelector("#inhalt .abfahrt .feld-detail").textContent, w.document.querySelectorAll("#inhalt .zeitleiste .slot.gewaehlt").length],
+      ["16:00–16:15: rot · Starkregen 8,4 mm/h, Böen 52 km/h", "", 0]);
+    w.Date.now = nowEcht88;
     ablage88.remove();
     Object.assign(w.frameElement.style, rahmen88);
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");

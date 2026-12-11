@@ -394,15 +394,35 @@ function zeitbalkenHtml(b) {
     zeile + '<span class="balken-text">' + esc(b.text) + '</span></div></div>';
 }
 // Zeitleiste der Viertelstunden (Farbe der Ampel) mit Achse, darunter die Balken
-// „geplant“ und „beste“ und der Satz zur Abfahrt
+// „geplant“ und „beste“, die Zeile zum angetippten Feld und der Satz zur Abfahrt.
+// Ab 5j eine Gruppe mit einer Schaltfläche je Viertelstunde (VoiceOver liest
+// Zeitraum, Farbe und Gründe); der Satz zur Abfahrt beschreibt die Gruppe.
 function abfahrtHtml(f) {
-  const ab = f.abfahrt;
+  const ab = f.abfahrt, id = "abfahrt-" + f.datum + "-" + f.art;
   const erste = ab.felder[0].minuten, ende = ab.felder[ab.felder.length - 1].minuten + 15;
-  return '<div class="abfahrt"><div class="zeitleiste" role="img" aria-label="' + esc(ab.text) + '">' +
-    ab.felder.map(x => '<span class="slot ' + (x.farbe || "leer") + '"></span>').join("") + '</div>' +
+  return '<div class="abfahrt"><div class="zeitleiste" role="group" aria-label="Ampel je Viertelstunde von ' + uhrzeitAus(erste) + ' bis ' + uhrzeitAus(ende) +
+    '" aria-describedby="' + id + '">' +
+    ab.felder.map(x => { const d = feldDetail(x);
+      return '<button type="button" class="slot ' + (x.farbe || "leer") + '" data-action="zeitleiste-feld" data-text="' + esc(d.text) +
+        '" aria-pressed="false" aria-label="' + esc(d.vorlesen) + '"></button>'; }).join("") + '</div>' +
     zeitachseHtml(zeitachse(erste, ende)) +
     zeitleisteBalken(ab, f.fahrt, f.zeit, erste, ende).map(zeitbalkenHtml).join("") +
-    '<div class="abfahrt-text">🕒 ' + esc(ab.text) + '</div></div>';
+    '<div class="feld-detail" aria-live="polite"></div>' +
+    '<div class="abfahrt-text" id="' + id + '">🕒 ' + esc(ab.text) + '</div></div>';
+}
+// Antippen eines Felds der Zeitleiste: zeigt die Zeile zu dieser Viertelstunde
+// unter Achse und Balken und hebt das Feld hervor; erneutes Tippen auf dasselbe
+// Feld schließt sie, ein anderes wechselt sie. Nur im DOM, nichts wird gespeichert
+// (beim Neuzeichnen ist die Zeile wieder zu).
+function zeitleisteFeld(knopf) {
+  const block = knopf.closest(".abfahrt"), zeile = block.querySelector(".feld-detail");
+  const offen = knopf.getAttribute("aria-pressed") === "true";
+  block.querySelectorAll(".zeitleiste .slot").forEach(b => { b.classList.remove("gewaehlt"); b.setAttribute("aria-pressed", "false"); });
+  if (offen) { zeile.textContent = ""; return; }
+  knopf.classList.add("gewaehlt");
+  knopf.setAttribute("aria-pressed", "true");
+  // Zahl und Einheit bleiben zusammen („8,4 mm/h“ wird nicht umbrochen)
+  zeile.textContent = knopf.dataset.text.replace(/ (?=mm\/h|km\/h|%|°C)/g, "\u00a0");
 }
 
 // "nurOrt": Warnungen des weiteren Orts (heute und morgen), sonst die der Strecke am angezeigten Tag
