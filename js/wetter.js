@@ -823,6 +823,39 @@ function zeitachse(erste, ende) {
   uhrzeiten.sort((a, b) => a.minuten - b.minuten);
   return { erste, ende, takt, striche, uhrzeiten };
 }
+// Geschätzte Breite eines Zeichens der Beschriftung eines Balkens in px (12 px,
+// eher zu breit gerechnet; Ziffern sind am breitesten)
+const ZEITBALKEN_ZEICHEN = 7;
+// Ausrichtung der Beschriftung eines Balkens bei 375 pt: linksbündig am
+// Balkenanfang, wenn sie bis zum rechten Rand passt, sonst rechtsbündig am
+// Balkenende (wenn sie dort links nicht übersteht)
+function zeitbalkenAusrichtung(b) {
+  const breite = b.text.length * ZEITBALKEN_ZEICHEN;
+  if (b.lage * ZEITLEISTE_BREITE + breite <= ZEITLEISTE_BREITE) return "links";
+  return (b.lage + b.breite) * ZEITLEISTE_BREITE >= breite ? "rechts" : "links";
+}
+// Balken unter der Achse: „geplant“ (grau) ist die heute gültige Fahrt von der
+// Abfahrt bis Abfahrt + Dauer („heute …“, wenn die Abfahrt heute verschoben ist;
+// ohne übliche Abfahrt die Fahrzeit von–bis, „Fahrzeit …“); „beste“ (Textfarbe)
+// ist die beste Abfahrt mit der Dauer, nur wenn sie davon abweicht, sonst steht
+// beim grauen Balken „· beste“. "ab": Ergebnis von abfahrtenPruefen; "fahrt": die
+// Fahrzeit (fahrzeitAus); "zeit": das Zeitfenster (verschoben). "lage" und
+// "breite": Anteil der Zeitleiste von "erste" bis "ende" (auf 0 … 1 begrenzt);
+// "ausrichtung" der Beschriftung (zeitbalkenAusrichtung).
+function zeitleisteBalken(ab, fahrt, zeit, erste, ende) {
+  const spanne = ende - erste, anteil = m => Math.min(Math.max((m - erste) / spanne, 0), 1);
+  const balken = (art, wort, von, bis) => ({ art, von, bis, lage: anteil(von), breite: anteil(bis) - anteil(von),
+    text: wort + " " + uhrzeitAus(von) + "–" + uhrzeitAus(bis) });
+  const von = minutenAus(fahrt.abfahrtAn ? fahrt.abfahrt : fahrt.von);
+  const geplant = fahrt.abfahrtAn ? balken("geplant", zeit.verschoben ? "heute" : "geplant", von, von + fahrt.dauer)
+    : balken("geplant", "Fahrzeit", von, minutenAus(fahrt.bis));
+  const beste = balken("beste", "beste", ab.beste.minuten, ab.beste.minuten + fahrt.dauer);
+  const gleich = beste.von === geplant.von && beste.bis === geplant.bis;
+  if (gleich) geplant.text += " · beste";
+  const liste = gleich ? [geplant] : [geplant, beste];
+  liste.forEach(b => { b.ausrichtung = zeitbalkenAusrichtung(b); });
+  return liste;
+}
 
 // ---------- Alles für Reiter und Kachel ----------
 

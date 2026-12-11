@@ -381,15 +381,28 @@ function zeitachseHtml(achse) {
     achse.striche.map(s => '<span class="strich' + (s.lang ? " lang" : "") + (s.rand ? " " + s.rand : "") + '" style="left:' + prozent(s.lage) + '"></span>').join("") +
     achse.uhrzeiten.map(u => '<span class="uhrzeit ' + u.ausrichtung + '" style="left:' + prozent(u.lage) + '">' + uhrzeitAus(u.minuten) + '</span>').join("") + '</div>';
 }
-// Zeitleiste der Viertelstunden (Farbe der Ampel) mit Achse, die beste Fahrt umrandet, darunter der Satz zur Abfahrt
+// Balken unter der Achse (ab 5j, B23) mit Beschriftung linksbündig am Balkenanfang
+// bzw., wenn sie dort nicht bis zum Rand passt, rechtsbündig am Balkenende
+// (zeitbalkenAusrichtung). Linksbündig steht davor ein Abstand bis zum
+// Balkenanfang, der schrumpft, falls die Beschriftung doch breiter ist als
+// geschätzt: Sie läuft so nie über den rechten Rand.
+function zeitbalkenHtml(b) {
+  const zeile = b.ausrichtung === "rechts"
+    ? '<div class="balken-zeile rechts" style="width:' + prozent(b.lage + b.breite) + '">'
+    : '<div class="balken-zeile"><span class="balken-abstand" style="flex-basis:' + prozent(b.lage) + '"></span>';
+  return '<div class="zeitbalken ' + b.art + '"><div class="balken" aria-hidden="true" style="margin-left:' + prozent(b.lage) + ';width:' + prozent(b.breite) + '"></div>' +
+    zeile + '<span class="balken-text">' + esc(b.text) + '</span></div></div>';
+}
+// Zeitleiste der Viertelstunden (Farbe der Ampel) mit Achse, darunter die Balken
+// „geplant“ und „beste“ und der Satz zur Abfahrt
 function abfahrtHtml(f) {
-  const ab = f.abfahrt, dauer = f.fahrt.dauer;
+  const ab = f.abfahrt;
   const erste = ab.felder[0].minuten, ende = ab.felder[ab.felder.length - 1].minuten + 15;
-  const imBesten = m => m >= ab.beste.minuten && m < ab.beste.minuten + dauer;
   return '<div class="abfahrt"><div class="zeitleiste" role="img" aria-label="' + esc(ab.text) + '">' +
-    ab.felder.map(x => '<span class="slot ' + (x.farbe || "leer") + (imBesten(x.minuten) ? " beste" : "") + '"></span>').join("") + '</div>' +
+    ab.felder.map(x => '<span class="slot ' + (x.farbe || "leer") + '"></span>').join("") + '</div>' +
     zeitachseHtml(zeitachse(erste, ende)) +
-    '<div>🕒 ' + esc(ab.text) + '</div></div>';
+    zeitleisteBalken(ab, f.fahrt, f.zeit, erste, ende).map(zeitbalkenHtml).join("") +
+    '<div class="abfahrt-text">🕒 ' + esc(ab.text) + '</div></div>';
 }
 
 // "nurOrt": Warnungen des weiteren Orts (heute und morgen), sonst die der Strecke am angezeigten Tag
