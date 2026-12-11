@@ -58,6 +58,13 @@ sind immer erfunden.
   über `ampelGespeichert` (Regeln in `ampelGruende`, gemeinsam mit
   `fahrtBewerten`), Wind über `windGespeichert`. Änderungen an der Karte
   betreffen beide.
+- Zeitleiste der Viertelstunden (B23, 5j): Achse (`zeitachse`), Balken
+  „geplant“/„beste“ (`zeitleisteBalken`, Ausrichtung der Beschriftung über
+  `zeitbalkenAusrichtung`) und Zeile beim Antippen (`feldDetail`) richten sich
+  nach der kleinsten Breite `ZEITLEISTE_BREITE` (311 px bei 375 pt), ohne
+  Messen. Felder mit `margin: 0 1px`, damit jede Trennlinie bei i/n liegt.
+  Antippen (`zeitleisteFeld`) ändert nur das DOM. Je Feld stehen alle Gründe in
+  `gruende`; `grund` bleibt der erste (für `meiden` und die Texte).
 - Den Standort des iPhones fragt nur „📍 Aktueller Standort“ im Ortsformular ab
   (auf Tipp); das Wetter nie (seit 5e).
 - Für das iPhone optimiert, Hell- und Dunkelmodus über die Farbvariablen in
@@ -82,12 +89,12 @@ sind immer erfunden.
 | `js/wartung.js` | Werkstatt-Berechnung: Fälligkeit (`intervallStatus`, `saisonStatus`), `werkstattLage`, Standard-Zuordnung, Vorschläge |
 | `js/kalender.js` | Kalenderdatei (.ics) zum Termin eines geplanten Auftrags (UTC aus Europe/Berlin, Vorlaufzeit), Stand im Kalender (`imKalender`) |
 | `js/wartung-ansicht.js` | Reiter Wartung (Aktuell \| Verlauf), Wartungsarten-Liste, Aufträge, Termin mit Vorlaufzeit, Kalender (Knopf in der Karte, Fenster, veralteter Eintrag), Abschluss, Aufgaben, Mängel, Wartungsarten, Prüfbildschirm |
-| `js/wetter.js` | Wetter-Logik: Abruf (Strecke + aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel (`fahrtBewerten`, `ampelGruende`, `ampelErgebnis`, `ampelGespeichert`), Kleidung (`stufenGrundlage`), Wind (Pfeilrichtung/-farbe, `windZeile`, `windGespeichert`), Sonnenauf-/untergang, Abfahrt, `wetterAnsicht` (nächster Fahrtag, heute, weiterer Ort), Wetter je Eintrag mit Zeitfenster (`WETTERWERTE_FAHRT`), Rückblick (`rueckblickUebernehmen`, `gespeicherteZeiten`) |
+| `js/wetter.js` | Wetter-Logik: Abruf (Strecke + aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel (`fahrtBewerten`, `ampelGruende`, `ampelErgebnis`, `ampelGespeichert`), Zeitleiste (`zeitachse`, `zeitleisteBalken`, `feldDetail`), Kleidung (`stufenGrundlage`), Wind (Pfeilrichtung/-farbe, `windZeile`, `windGespeichert`), Sonnenauf-/untergang, Abfahrt, `wetterAnsicht` (nächster Fahrtag, heute, weiterer Ort), Wetter je Eintrag mit Zeitfenster (`WETTERWERTE_FAHRT`), Rückblick (`rueckblickUebernehmen`, `gespeicherteZeiten`) |
 | `js/abwesenheit.js` | Abwesenheit: `abwesenheitAm`, `abwesendAm` (Einträge gehen vor), Hinweis „Urlaub bis …“ (`abwesenheitVorFahrtag`), Abschnitt in Fahrten → Einträge, Formular (Überschneidung), Löschen, `abwesendeFahrtage` (Statistik) |
 | `js/fahrtag.js` | Nächster Fahrtag (`naechsterFahrtag`, „vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, Abwesenheit), Auswahl im Reiter Wetter (`wetterAuswahl`, 2-Stunden-Regel), „Abfahrt heute ändern“ (`fahrtZeitfenster`, `abweichungPruefen`, `abfahrtMinutenPruefen`, `abweichungText`, `ABFAHRT_SCHRITTE`, `abweichungFuer`, Hilfsspeicher `radkm-heute-abfahrt`, `fahrtEnde`) |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom, Wind auf 1,5 m, Fahrgeschwindigkeit, `fahrtGefuehlt` (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten/Kartenlinks lesen (`ortAusText`), Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag (DWD-Gemeinde) |
-| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappt „vorbei ›“, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, `eintragWetterNachVerschiebung`, Link zum gespeicherten Wetter), Kachel, Windpfeile, „gefühlt · beim Fahren“, Wetter-Einstellungen (Hauptseite; Unterseiten Orte und Strecke, Ort-Formular, Kleidung mit Umschalter/Fahrgeschwindigkeit/Plausibilität im Testmodus, Stufe/Regenzusatz, Änderungen, Ampel-Grenzen), Rückmeldung je Körperbereich („✓ Alles passte“, Felder zyklisch, `gesamtText`, Kommentar, `rueckmeldungOffen` bis „Fertig“/Reiterwechsel), Änderungsprotokoll, Zählung ab der letzten Änderung (`seitTitel`/`seitText`, mit „gemischt“), Hinweise zur Stufe und je Bereich (`kleidungHinweise`), „Wo“ je Stufe mit „passte“, letzte Kommentare, „im Stehen · beim Fahren“ |
+| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappt „vorbei ›“, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, `eintragWetterNachVerschiebung`, Link zum gespeicherten Wetter), Zeitleiste (`abfahrtHtml`, `zeitachseHtml`, `zeitbalkenHtml`, `zeitleisteFeld`), Kachel, Windpfeile, „gefühlt · beim Fahren“, Wetter-Einstellungen (Hauptseite; Unterseiten Orte und Strecke, Ort-Formular, Kleidung mit Umschalter/Fahrgeschwindigkeit/Plausibilität im Testmodus, Stufe/Regenzusatz, Änderungen, Ampel-Grenzen), Rückmeldung je Körperbereich („✓ Alles passte“, Felder zyklisch, `gesamtText`, Kommentar, `rueckmeldungOffen` bis „Fertig“/Reiterwechsel), Änderungsprotokoll, Zählung ab der letzten Änderung (`seitTitel`/`seitText`, mit „gemischt“), Hinweise zur Stufe und je Bereich (`kleidungHinweise`), „Wo“ je Stufe mit „passte“, letzte Kommentare, „im Stehen · beim Fahren“ |
 | `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (Fahrten → Einträge), Eintragsansicht (`eintragWetterHtml`, `eintragFahrtHtml` wie die Fahrt-Karte), Eintragsformular, Prognosefenster |
 | `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage |
 | `js/sicherung.js` | Export, Prüfung, Vergleich, Import |
