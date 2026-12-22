@@ -7363,6 +7363,21 @@ async function start() {
     gleich("Neu ist nur die Zeile „Geplant:“ mit Vorgabe Arbeit, ohne Hinweise", [geplant91.length >= 10, [...new Set(geplant91)]], [true, ["1|arbeit|"]]);
 
     // -------------------------------------------------------------
+    // 91b. Ausgabe wie in 6b (ab 6c): Tagesplan, verschobene Abfahrt, Einträge
+    // -------------------------------------------------------------
+    abschnitt("91b. Ohne Unterbrechung der Rückfahrt: Reiter Wetter, Übersicht, Eintragsansicht und Wetter für einen Eintrag wie in 6b (tests/ausgabe-6b.json), auch mit geplanter „Arbeit + Termin“, „Andere“ und verschobener Abfahrt");
+    const alt91b = await (await fetch("ausgabe-6b.json", { cache: "no-store" })).json(), neu91b = ausgabeSzenarien(w, "6b");
+    const normal91b = html => { const d = document.createElement("div"); d.innerHTML = html; return d.innerHTML; };
+    const abweichung91b = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return "6b: …" + a.slice(Math.max(0, i - 60), i + 160) + "\nneu: …" + b.slice(Math.max(0, i - 60), i + 160); };
+    gleich("Vergleichsdatei aus Release 6b, dieselben 20 Szenarien", [alt91b.appVersion, Object.keys(neu91b)], ["6b", Object.keys(alt91b.ausgabe)]);
+    gleich("Die Szenarien enthalten Karten, die geplante Rückfahrt 17:30–18:15, verschobene Abfahrten und Einträge (kein Vergleich leerer Seiten)",
+      [["👕", "17:30–18:15", "statt", "Teilstrecke 1"].map(t => Object.values(alt91b.ausgabe).filter(x => (x.wetter + x.eintraege).includes(t)).length >= (t === "👕" ? 12 : 1)), Object.values(alt91b.ausgabe).filter(x => x.neu !== "null").length >= 18], [[true, true, true, true], true]);
+    Object.keys(alt91b.ausgabe).forEach(name => [["wetter", "Reiter Wetter"], ["uebersicht", "Übersicht"], ["eintraege", "Einträge"], ["neu", "Wetter für einen Eintrag"]].forEach(([k, titel]) => {
+      const a = k === "neu" ? alt91b.ausgabe[name][k] : normal91b(alt91b.ausgabe[name][k]), b = k === "neu" ? neu91b[name][k] : normal91b(neu91b[name][k]);
+      wahr(titel + ": „" + name + "“ wie in 6b", a === b, a === b ? "" : abweichung91b(a, b));
+    }));
+
+    // -------------------------------------------------------------
     // 92. Tagesplan (N8, Release 6b): Zeiten, Karte, Auswahl
     // -------------------------------------------------------------
     abschnitt("92. Tagesplan (N8): „Geplant:“, Zeiten der Vorlage in Karte, Ampel, Kleidung, Fahrtagsende und Hinweis, verschobene Abfahrt am Vorabend, Vorlagenwechsel, Rückfall, Abwesenheit, „Andere“");
