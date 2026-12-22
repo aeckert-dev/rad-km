@@ -60,10 +60,25 @@ sind immer erfunden.
   (`arbeitswegVorlage`), ohne Verschiebung ohne gespeicherten Plan. Was von Vorlagen
   oder Einstellungen abhängt (Vorlage fehlt, Zeiten oder Verschiebung passen nicht),
   ist nie ein Fehler in `pruefen()`: Es bleibt gespeichert, gilt nicht, und der
-  Tagesplan nennt den Grund. Zeiten je Fahrt sind eine Liste von Teilen (in 6b genau
-  einer; Unterbrechung ab 6c). Ohne Auswahl bleibt die Ausgabe wie in 6a
-  (`tests/ausgabe-6a.json`); ändert ein späteres Release sie bewusst, den Vergleich
-  anpassen.
+  Tagesplan nennt den Grund. Zeiten je Fahrt sind eine Liste von Teilen (die
+  Rückfahrt ab 6c einer oder zwei). Ohne Auswahl bleibt die Ausgabe wie in 6a
+  (`tests/ausgabe-6a.json`), ohne Unterbrechung wie in 6b (`tests/ausgabe-6b.json`);
+  ändert ein späteres Release sie bewusst, den Vergleich anpassen.
+- Rückfahrt mit Unterbrechung (N9, 6c): Sie bleibt EINE Fahrt. `rueckfahrt` reicht
+  von Teil 1 bis Teil 2 und hat dazu `teile` und `ziel`; im Eintrag steht
+  `wetter.rueck.unterbrechung`. Auswertung, Zählung und Statistik lesen eine
+  gespeicherte Fahrt immer über `mitTeilen` (Werte aus `gemeinsameWerte`). Abgeleitete
+  Werte und ein Zwischenziel ohne zwei Teile sind nie ein Fehler in `pruefen()`. Die
+  drei Abfahrten heißen `ABFAHRTEN` (`rueckfahrt2` = Teil 2), Name über `abfahrtName`.
+  Die Kleidung steht einmal für beide Teile (`gemeinsameEmpfehlung`); „begonnen“ ab
+  Teil 1, „Neu berechnen“ danach nur der verschobene Teil. Einträge speichern keine
+  Ortsnamen; Strecke dazu nur, wenn sie noch passt (`gespeicherteRouten`).
+- Orte in geladenem Wetter findet nur `ortSuche` über den gerundeten Schlüssel
+  (`ortSchluessel`), nie über die Position (6c). Abgefragt wird `abfrageOrte`: Strecke,
+  aktiver weiterer Ort, Zwischenziele aller Vorlagen mit Unterbrechung, jeder Ort
+  einmal. Fehlt einem Teil sein Wetter: Hinweis statt Absturz, Speichern geht immer.
+- Wegpunkte haben eine `id` (6c); die Zuordnung eines Zwischenziels hängt daran, nie
+  an der Position. Kennungen nicht wieder vergeben.
 - Eintragen bei anderem Plan (N8, 6b): Hat die Fahrt begonnen, kommen nur
   `WETTERWERTE_FAHRT` aus der eingetragenen Zeit, die Empfehlung aus dem Plan
   (`eintragWetterSetzen`, sinngemäß B22).
@@ -118,20 +133,21 @@ sind immer erfunden.
 | `js/abwesenheit.js` | Abwesenheit: `abwesenheitAm`, `abwesendAm` (Einträge gehen vor), Hinweis „Urlaub bis …“ (`abwesenheitVorFahrtag`), Abschnitt in Fahrten → Einträge, Formular (Überschneidung), Löschen, `abwesendeFahrtage` (Statistik) |
 | `js/fahrtag.js` | Zentrale Regel `istFahrtag`/`istZusatzFahrtag`, zusätzliche Fahrtage (`zusatzAngebote`, `zusatzGeplant`, `zusatzHinzufuegen`, `zusatzZuruecknehmen`), nächster Fahrtag (`naechsterFahrtag`, „vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, Abwesenheit), Auswahl im Reiter Wetter (`wetterAuswahl`, 2-Stunden-Regel), Grenzen einer Verschiebung (`fahrtZeitfenster`, `abweichungPruefen`, `abfahrtMinutenPruefen`, `verschiebungenPruefen`, `abweichungText`, `ABFAHRT_SCHRITTE`), `fahrtEndeEinstellungen` |
 | `js/tagesplan.js` | Tagesplan (N8): Zeiten je Vorlage (`vorlageZeiten`, `fahrzeitenAus`, `eigeneZeitLesen`), Plan je Datum (`tagesplanAm`, `tagesplanSetzen`, `planWirksam`, `andererPlan`), zentrale Funktion `fahrtZeitenAm`, `geplantesEndeMin`, `planMitVerschiebung`, `verschiebungUebernehmen`, Auswahl „Geplant:“ (`tagesplanHtml`, `planWaehlen`, „Andere“ `planZeitGeaendert`, `planFelderBehalten`) |
+| `js/unterbrechung.js` | Rückfahrt mit Unterbrechung (N9): `rueckfahrtAusTeilen`, `abfahrtFenster`, Strecke je Teil (`teilRoute`, `teilWeg`, `wegpunktLage`, `zwischenzielOrte`, `gespeicherteRouten`), `gemeinsameEmpfehlung`, `gemeinsameWerte`, `mitTeilen` |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom, Wind auf 1,5 m, Fahrgeschwindigkeit, `fahrtGefuehlt` (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten/Kartenlinks lesen (`ortAusText`), Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag (DWD-Gemeinde) |
 | `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappt „vorbei ›“, „Abfahrt … ändern …“ als Fenster von unten mit vier Tasten, `eintragWetterNachVerschiebung`, Link zum gespeicherten Wetter, zusätzliche Fahrtage `zusatzFahrtageHtml`), Zeitleiste (`abfahrtHtml`, `zeitachseHtml`, `zeitbalkenHtml`, `zeitleisteFeld`), Kachel, Windpfeile, „gefühlt · beim Fahren“, Wetter-Einstellungen (Hauptseite; Unterseiten Orte und Strecke, Ort-Formular, Kleidung mit Umschalter/Fahrgeschwindigkeit/Plausibilität im Testmodus, Stufe/Regenzusatz, Änderungen, Ampel-Grenzen), Rückmeldung je Körperbereich („✓ Alles passte“, Felder zyklisch, `gesamtText`, Kommentar, `rueckmeldungOffen` bis „Fertig“/Reiterwechsel), Änderungsprotokoll, Zählung ab der letzten Änderung (`seitTitel`/`seitText`, mit „gemischt“), Hinweise zur Stufe und je Bereich (`kleidungHinweise`), „Wo“ je Stufe mit „passte“, letzte Kommentare, „im Stehen · beim Fahren“ |
 | `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (Fahrten → Einträge), Eintragsansicht (`eintragWetterHtml`, `eintragFahrtHtml` wie die Fahrt-Karte), Eintragsformular, Prognosefenster |
-| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen (mit Zeiten), Fahrtage, Bedienung (`bedienungBereich`) |
+| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen (Formular als Unterseite „vorlage“ mit Entwurf `formVorlage`, Zeiten, Unterbrechung, Zwischenziel), Fahrtage, Bedienung (`bedienungBereich`) |
 | `js/sicherung.js` | Export, Prüfung, Vergleich, Import |
 | `js/oberflaeche.js` | Fenster, Rückfrage, Meldung, Rückgängig, `zeichnen()`, Reiter, Unterseiten (`unterseiteZeigen`), Umschalter, Wege, Verankern der Reiterleiste |
 | `js/bedienung.js` | `AKTIONEN`: Zuordnung von `data-action`/`data-change` zu Funktionen |
 | `js/start.js` | Service Worker anmelden, „Neue Version verfügbar“, Start |
 | `sw.js` | Service Worker: vollständiger Satz aller Dateien offline, Update erst nach „Neu laden“ |
 | `tests/test.html` | Testseite (lädt `index.html?test` unsichtbar); Testdateien `tests/daten-v*.json`, `tests/wetter-*.json` (u. a. `wetter-gefuehlt.json`, stimmig nach der Formel von Open-Meteo; Zeitstempel aus Europe/Berlin, außerhalb Berlins per `aufGeraetezeit` auf dieselbe Uhrzeit in Gerätezeit gesetzt, `fxRoh` unverändert). Zeitabhängiges immer mit eingespeistem `jetzt` testen |
-| `tests/ausgabe-szenarien.js`, `tests/ausgabe-6a.json` | Szenarien und aufgezeichnete Ausgabe von 6a für „ohne Auswahl wie bisher“; neu erzeugen mit `tests/ausgabe-6a-erzeugen.js` (nur bei geänderten Szenarien) |
+| `tests/ausgabe-szenarien.js`, `tests/ausgabe-6a.json` | Szenarien und aufgezeichnete Ausgabe von 6a für „ohne Auswahl wie bisher“; neu erzeugen mit `tests/ausgabe-6a-erzeugen.js` (nur bei geänderten Szenarien); ebenso `tests/ausgabe-6b.json` mit `tests/ausgabe-6b-erzeugen.js` für „ohne Unterbrechung wie 6b“ |
 | `tests/zeitzonen-test.js` | Testseite headless in Europe/Berlin, UTC, America/New_York, Asia/Tokyo, je hell und dunkel |
-| `tests/offline-update-test.js` | Offline-Start und neue Versionen mit Playwright |
+| `tests/offline-update-test.js` | Offline-Start, neue Versionen, Update von 5a.1 und 6b mit Playwright |
 
 ## Datenmodell
 
