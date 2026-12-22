@@ -203,10 +203,12 @@ function wetterStatistik(h) {
 let rueckblickLaeuft = false;
 // "Wetter nachtragen": Rückblick für vergangene Fahrten zur Arbeit, mit Rückfrage und "Rückgängig".
 // Empfohlene Kleidung und Rückmeldung bleiben (die Auswertung der Rückmeldungen beruht darauf).
+// "1 Rückfahrt mit Unterbrechung bleibt unverändert"
+function unbekanntText(n) { return n === 1 ? "1 Rückfahrt mit Unterbrechung bleibt unverändert" : n + " Rückfahrten mit Unterbrechung bleiben unverändert"; }
 async function wetterNachtragen(jetzt = Date.now()) {
   if (rueckblickLaeuft) return;
-  const strecke = arbeitswegOrte(), orte = orteOhneDoppelte(strecke);
-  if (!orte.length) { alert("Bitte zuerst unter Einstellungen → Wetter Wohn- und Arbeitsort festlegen."); return; }
+  const strecke = arbeitswegOrte();
+  if (!strecke.length) { alert("Bitte zuerst unter Einstellungen → Wetter Wohn- und Arbeitsort festlegen."); return; }
   const h = isoAusDate(new Date(jetzt));
   const liste = rueckblickKandidaten(h);
   if (!liste.length) { meldung("Alle vergangenen Fahrten zur Arbeit haben schon Wetter aus dem Rückblick (mit den Werten „beim Fahren“)"); return; }
@@ -216,9 +218,14 @@ async function wetterNachtragen(jetzt = Date.now()) {
   // … und das Zeitfenster jeder Fahrt: ab 5e das gespeicherte, bei Wetter von vor 5e die
   // Einstellungen, ohne Wetter (ab 6b) die eingetragene Vorlage bzw. der Tagesplan
   const plan = rueckblickAbschnitte(liste).map(ab => ({ von: ab.von, bis: ab.bis, eintraege: ab.eintraege.map(e => ({ id: e.id, datum: e.datum, zeiten: gespeicherteZeiten(e) })) }));
+  // Ab 6c: die Zwischenziele der Rückfahrten mit Unterbrechung in derselben Abfrage. Passt
+  // die Strecke nicht mehr zur gespeicherten ("wegUnbekannt"), bleibt diese Rückfahrt, wie sie ist.
+  const alleZeiten = plan.flatMap(ab => ab.eintraege.map(e => e.zeiten.rueckfahrt)), ziele = alleZeiten.filter(z => z.teile && zielGilt(z.ziel)).map(z => z.ziel);
+  const orte = orteOhneDoppelte(strecke.concat(ziele)), unbekannt = alleZeiten.filter(z => z.wegUnbekannt).length;
   if (!await frage("Für " + (n === 1 ? "1 Fahrtag" : n + " Fahrtage") + " zur Arbeit (" + zeitraum(liste[0].datum, liste[n - 1].datum) + ") " +
-    "das Wetter aus dem Rückblick holen?<br><br>Dazu gehen die gerundeten Koordinaten von Wohn- und Arbeitsort" + (strecke.length > 2 ? " und der Wegpunkte" : "") + " an Open-Meteo. " +
-    "Wetter aus der Vorhersage wird ersetzt; bei Wetter aus dem Rückblick kommen nur die Werte „beim Fahren“ dazu. Empfohlene Kleidung und Rückmeldungen bleiben.",
+    "das Wetter aus dem Rückblick holen?<br><br>Dazu gehen die gerundeten Koordinaten von Wohn- und Arbeitsort" + (strecke.length > 2 ? " und der Wegpunkte" : "") + (ziele.length ? " und der Zwischenziele" : "") + " an Open-Meteo. " +
+    "Wetter aus der Vorhersage wird ersetzt; bei Wetter aus dem Rückblick kommen nur die Werte „beim Fahren“ dazu. Empfohlene Kleidung und Rückmeldungen bleiben." +
+    (unbekannt ? "<br><br>" + unbekanntText(unbekannt) + ": Ihre Strecke passt nicht mehr zur Vorlage." : ""),
     "Wetter nachtragen", "Abbrechen")) return;
   rueckblickLaeuft = true;
   zeichnen();
@@ -227,10 +234,10 @@ async function wetterNachtragen(jetzt = Date.now()) {
   try {
     for (const ab of plan) {
       meldung("Rückblick " + zeitraum(ab.von, ab.bis) + " …", { dauer: 30000 });
-      let orteDaten;
-      try { orteDaten = datenDerOrte(ortSuche({ schluessel: schluesselDerOrte(orte), orte: vorhersageLesen(await jsonAbrufen(rueckblickUrl(orte, ab.von, ab.bis)), orte.length) }), strecke); }
+      let suche;
+      try { suche = ortSuche({ schluessel: schluesselDerOrte(orte), orte: vorhersageLesen(await jsonAbrufen(rueckblickUrl(orte, ab.von, ab.bis)), orte.length) }); }
       catch (e) { fehler = e.message; break; }
-      ab.eintraege.forEach(e => ergebnisse.set(e.id, { datum: e.datum, wetter: fahrtenWetter(orteDaten, e.datum, "rueckblick", jetzt, jetzt, e.zeiten) }));
+      ab.eintraege.forEach(e => ergebnisse.set(e.id, { datum: e.datum, wetter: fahrtenWetter(suche, e.datum, "rueckblick", jetzt, jetzt, e.zeiten) }));
     }
   } finally {
     rueckblickLaeuft = false;
@@ -249,7 +256,7 @@ async function wetterNachtragen(jetzt = Date.now()) {
       if (!neu || !e || e.datum !== datum || !mitWetter(e)) return;
       e.wetter = rueckblickUebernehmen(e.wetter, neu);
     });
-  }, "Wetter für " + (gefunden === 1 ? "1 Fahrtag" : gefunden + " Fahrtage") + " nachgetragen" + (ohne ? ", " + ohne + " ohne Daten" : "") +
+  }, "Wetter für " + (gefunden === 1 ? "1 Fahrtag" : gefunden + " Fahrtage") + " nachgetragen" + (ohne ? ", " + ohne + " ohne Daten" : "") + (unbekannt ? ". " + unbekanntText(unbekannt) : "") +
     (fehler ? " (Rückblick abgebrochen: " + fehler + ")" : ""));
 }
 

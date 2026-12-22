@@ -324,12 +324,12 @@ async function importDateiGewaehlt(datei) {
     return;
   }
   const wann = roh.kurzinfo && zeitpunktText(roh.kurzinfo.zeitpunkt);
-  const ziele = neu.einstellungen.jahresziele.length;
+  const ziele = neu.einstellungen.jahresziele.length, unterbrochen = neu.vorlagen.filter(v => mitUnterbrechung(v.zeiten)).length;
   const zusammenfassung =
     "<strong>" + esc(datei.name) + "</strong><br>" +
     (wann ? "Gesichert am " + esc(wann) + "<br>" : "") +
     "Fahrrad: " + (neu.fahrrad ? esc(neu.fahrrad.name) : "–") + "<br>" +
-    neu.eintraege.length + " Einträge, " + neu.vorlagen.length + " Vorlagen, " +
+    neu.eintraege.length + " Einträge, " + neu.vorlagen.length + " Vorlagen" + (unterbrochen ? " (davon " + unterbrochen + " mit Unterbrechung)" : "") + ", " +
     neu.wartungsarten.length + " Wartungsarten, " + auftraegeText(neu.auftraege) + ", " + neu.maengel.length + " Mängel" +
     (neu.maengel.length ? " (davon " + neu.maengel.filter(m => m.status === "offen").length + " offen)" : "") +
     (ziele ? ", " + (ziele === 1 ? "1 Jahresziel" : ziele + " Jahresziele") : "") +

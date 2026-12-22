@@ -20,10 +20,10 @@ const LETZTE_ORTE_SCHLUESSEL = TESTMODUS ? "radkm-test-letzte-orte" : "radkm-let
 // (daten.tagesplaene); der Speicherplatz wird beim Start nur noch einmal übernommen und gelöscht.
 const ABWEICHUNG_SCHLUESSEL = TESTMODUS ? "radkm-test-heute-abfahrt" : "radkm-heute-abfahrt";
 // Version der App (wird in den Einstellungen und in der Sicherung angezeigt)
-const APP_VERSION = "6b";
+const APP_VERSION = "6c";
 // Aktuelle Version des Datenmodells. Bei Änderungen am Aufbau erhöhen
 // und unten in MIGRATIONEN eine Umwandlung ergänzen.
-const DATEN_VERSION = 16;
+const DATEN_VERSION = 17;
 const EXPORT_ERINNERUNG_TAGE = 30;
 // Prognosen erst, wenn seit dem Startdatum so viele Tage vergangen sind
 const PROGNOSE_MIN_TAGE = 7;
@@ -58,6 +58,8 @@ const ABWESENHEIT_MAX_TAGE = 366;
 const FAHRTDAUER_MIN = 5, FAHRTDAUER_MAX = 240;
 // Tagesplan (ab Version 16): "arbeit" (nur mit verschobener Abfahrt gespeichert), "vorlage" oder "andere" (eigene Zeiten)
 const PLAN_ARTEN = ["arbeit", "vorlage", "andere"];
+// Lage eines Wegpunkts zum Zwischenziel einer Vorlage (ab Version 17): vor bzw. nach dem Termin oder nicht
+const WEGPUNKT_LAGEN = ["vor", "nach", "nicht"];
 // Vorlaufzeit am Termin (Minuten für die Anfahrt): erlaubter Bereich
 const VORLAUF_MIN = 1, VORLAUF_MAX = 240;
 // Höchstens so viele Wegpunkte zwischen Wohn- und Arbeitsort

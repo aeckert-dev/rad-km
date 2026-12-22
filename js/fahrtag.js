@@ -9,7 +9,11 @@ const HEUTE_VORGABE_MIN = 120;
 // Druck die gewählte Abfahrt (die Schritte addieren sich)
 const ABFAHRT_SCHRITTE = [-60, -15, 15, 60];
 const FAHRTARTEN = ["hinfahrt", "rueckfahrt"];
-const FAHRT_NAME = { hinfahrt: "Hinfahrt", rueckfahrt: "Rückfahrt" };
+const FAHRT_NAME = { hinfahrt: "Hinfahrt", rueckfahrt: "Rückfahrt", rueckfahrt2: "Rückfahrt Teil 2" };
+// Abfahrten eines Tages (ab 6c, N9): Hat die Rückfahrt eine Unterbrechung, ist
+// "rueckfahrt" ihr Teil 1 und "rueckfahrt2" Teil 2, sonst gibt es nur die ersten beiden
+const ABFAHRTEN = ["hinfahrt", "rueckfahrt", "rueckfahrt2"];
+function abfahrtName(art, geteilt) { return art === "rueckfahrt" && geteilt ? "Rückfahrt Teil 1" : FAHRT_NAME[art]; }
 // Letzte Minute des Tages: eine Fahrt muss vor Mitternacht enden
 const TAG_ENDE_MIN = 24 * 60 - 1;
 
@@ -17,8 +21,8 @@ const TAG_ENDE_MIN = 24 * 60 - 1;
 
 // Die Zeiten eines Datums liefert ab 6b nur fahrtZeitenAm (js/tagesplan.js); die
 // Funktionen hier rechnen mit den Fahrzeiten "w" ({ hinfahrt, rueckfahrt } wie in
-// den Einstellungen) und den verschobenen Abfahrten "abw" ({ datum, hinfahrt,
-// rueckfahrt }), die sie bekommen.
+// den Einstellungen; mit Unterbrechung dazu rueckfahrt2) und den verschobenen
+// Abfahrten "abw" ({ datum, hinfahrt, rueckfahrt, rueckfahrt2 }), die sie bekommen.
 
 // Geplante Abfahrt einer Fahrt: die übliche Abfahrt, ohne sie der Beginn des Zeitraums
 function geplanteAbfahrtVon(f) { return ueblicheAbfahrt(f) ?? f.von; }
@@ -39,17 +43,23 @@ function fahrzeitAus(zf) {
   return { von: zf.von, bis: zf.bis, dauer: zf.dauer, abfahrtAn: zf.abfahrt !== null, abfahrt: zf.abfahrt || zf.von };
 }
 // Passt eine Abfahrt "neu" für die Fahrt "art" am Tag "datum"? Fehlertext oder null.
-// Die Fahrt muss vor Mitternacht enden, und die Hinfahrt muss vor der (ggf.
-// verschobenen) Rückfahrt enden.
+// Die Fahrt muss vor Mitternacht enden, und jede Fahrt muss spätestens mit Beginn der
+// nächsten (ggf. verschobenen) enden: Hinfahrt, Rückfahrt bzw. Teil 1, Teil 2.
 function abweichungPruefen(art, neu, datum, w = daten.einstellungen.wetter, abw = null) {
   if (!istUhrzeit(neu)) return "Bitte eine Uhrzeit eingeben, z. B. 18:30.";
-  const probe = Object.assign({ hinfahrt: null, rueckfahrt: null }, abw, { datum, [art]: neu });
-  const hin = fahrtZeitfenster("hinfahrt", datum, w, probe), rueck = fahrtZeitfenster("rueckfahrt", datum, w, probe);
-  const z = art === "hinfahrt" ? hin : rueck;
+  const probe = Object.assign({ hinfahrt: null, rueckfahrt: null, rueckfahrt2: null }, abw, { datum, [art]: neu });
+  const arten = ABFAHRTEN.filter(x => w[x]), nr = arten.indexOf(art), geteilt = arten.length > 2;
+  if (nr < 0) return "Die Rückfahrt hat keine Unterbrechung.";
+  const fenster = x => x && fahrtZeitfenster(x, datum, w, probe);
+  const z = fenster(art), davor = fenster(arten[nr - 1]), danach = fenster(arten[nr + 1]);
   if (z.vonMin < 0) return "Die Fahrt kann frühestens um 00:00 beginnen.";
   if (z.bisMin > TAG_ENDE_MIN) return "Die Fahrt muss vor Mitternacht enden; späteste Abfahrt " + uhrzeitAus(minutenAus(neu) - (z.bisMin - TAG_ENDE_MIN)) + ".";
-  if (hin.bisMin > rueck.vonMin) {
-    return art === "hinfahrt" ? "Die Hinfahrt muss vor der Rückfahrt (ab " + rueck.von + ") enden." : "Die Rückfahrt kann erst nach dem Ende der Hinfahrt (" + hin.bis + ") beginnen.";
+  if (danach && z.bisMin > danach.vonMin) {
+    return art === "hinfahrt" ? "Die Hinfahrt muss vor " + (geteilt ? "Teil 1 " : "") + "der Rückfahrt (ab " + danach.von + ") enden." : "Teil 1 muss spätestens mit Beginn von Teil 2 (" + danach.von + ") enden.";
+  }
+  if (davor && davor.bisMin > z.vonMin) {
+    return art === "rueckfahrt2" ? "Teil 2 kann erst nach dem Ende von Teil 1 (" + davor.bis + ") beginnen."
+      : (geteilt ? "Teil 1 der Rückfahrt" : "Die Rückfahrt") + " kann erst nach dem Ende der Hinfahrt (" + davor.bis + ") beginnen.";
   }
   return null;
 }
@@ -74,16 +84,19 @@ function abweichungText(min, vorlesen = false) {
   return (min > 0 ? "+" : "−") + [h ? h + " h" : "", m ? m + " min" : ""].filter(Boolean).join(" ");
 }
 // Welche der gespeicherten verschobenen Abfahrten "gespeichert" ({ hinfahrt,
-// rueckfahrt }) passen zu den Fahrzeiten "w"? Ab 5i zuerst beide zusammen
-// (Rückfahrt 18:00 und Hinfahrt 16:30 passen zueinander, die Hinfahrt aber nicht zur
-// geplanten Rückfahrt 16:00); passt das nicht, nacheinander (die Hinfahrt gegen die
-// geplante Rückfahrt). Liefert { verschoben: { datum, hinfahrt, rueckfahrt } mit den
-// wirksamen, gruende: { hinfahrt, rueckfahrt } mit dem Grund je unwirksamer }.
+// rueckfahrt, rueckfahrt2 }) passen zu den Fahrzeiten "w"? Ab 5i zuerst alle
+// zusammen (Rückfahrt 18:00 und Hinfahrt 16:30 passen zueinander, die Hinfahrt aber
+// nicht zur geplanten Rückfahrt 16:00); passt das nicht, möglichst viele, bei
+// gleicher Zahl die früheren Fahrten zuerst. Liefert { verschoben: { datum, … } mit
+// den wirksamen, gruende: { … } mit dem Grund je unwirksamer }.
 function verschiebungenPruefen(gespeichert, datum, w = daten.einstellungen.wetter) {
-  const erg = { datum, hinfahrt: null, rueckfahrt: null }, gruende = { hinfahrt: null, rueckfahrt: null };
-  const arten = FAHRTARTEN.filter(art => gespeichert[art]);
-  if (arten.every(art => !abweichungPruefen(art, gespeichert[art], datum, w, gespeichert))) arten.forEach(art => { erg[art] = gespeichert[art]; });
-  else arten.forEach(art => { gruende[art] = abweichungPruefen(art, gespeichert[art], datum, w, erg); if (!gruende[art]) erg[art] = gespeichert[art]; });
+  const leer = () => Object.fromEntries(ABFAHRTEN.map(art => [art, null]));
+  const arten = ABFAHRTEN.filter(art => gespeichert[art]), auswahl = liste => Object.assign({ datum }, leer(), Object.fromEntries(liste.map(art => [art, gespeichert[art]])));
+  const passt = liste => liste.every(art => !abweichungPruefen(art, gespeichert[art], datum, w, auswahl(liste)));
+  // Alle Teilmengen, größte zuerst, dann die mit den früheren Fahrten
+  const mengen = arten.reduce((m, art) => m.flatMap(x => [x.concat(art), x]), [[]]).sort((a, b) => b.length - a.length);
+  const wirksam = mengen.find(passt), erg = auswahl(wirksam), gruende = leer();
+  arten.filter(art => !wirksam.includes(art)).forEach(art => { gruende[art] = abweichungPruefen(art, gespeichert[art], datum, w, erg); });
   return { verschoben: erg, gruende };
 }
 // Ende der Fahrten am Tag "datum" (ms) nach den Fahrzeiten "w": das spätere Ende

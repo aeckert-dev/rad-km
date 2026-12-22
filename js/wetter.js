@@ -48,12 +48,12 @@ const QUELLEN_NAME = { dwd: "Deutscher Wetterdienst", brightsky: "Bright Sky (Er
 
 // ---------- Orte und Adressen ----------
 
-// Orte, für die das Wetter geladen wird: die Strecke und (ab 5e zusätzlich) der
-// weitere Ort, wenn er aktiv ist – in einer Abfrage, als letzter Ort
+// Orte, für die das Wetter geladen wird: die Strecke, (ab 5e) der weitere Ort, wenn
+// er aktiv ist, und (ab 6c) die Zwischenziele der Vorlagen – in einer Abfrage
 function wetterOrte(w = daten.einstellungen.wetter) {
   const orte = streckenOrte(w);
   if (w.weitererOrt && w.weitererOrt.aktiv) orte.push({ rolle: "weitererOrt", titel: ORT_TITEL.weitererOrt, ort: w.weitererOrt });
-  return orte;
+  return orte.concat(zwischenzielOrte(w));
 }
 // Die Orte der Abfrage: wie wetterOrte, jeder nur einmal
 function abfrageOrte(w = daten.einstellungen.wetter) { return orteOhneDoppelte(wetterOrte(w).map(x => x.ort)); }
@@ -71,14 +71,19 @@ function wegpunktTitel(i) { return "Wegpunkt " + (i + 1); }
 // hin und zurück, ob sie für den Wind zählt, und die Nummern ihrer beiden Orte
 // in streckenOrte (datenDerOrte liefert die Vorhersage in derselben Reihenfolge). [] ohne Strecke.
 function teilstrecken(w = daten.einstellungen.wetter) {
-  const orte = streckenOrte(w);
-  if (!w.wohnort || !w.arbeitsort) return [];
+  return w.wohnort && w.arbeitsort ? streckenAus(streckenOrte(w), (a, b, i) => w.windTeilstrecken[i] !== false) : [];
+}
+// Teilstrecken zwischen den Orten "orte" (Einträge wie in streckenOrte); "zaehlt(a, b, i)":
+// zählt die Teilstrecke für den Wind? (Auch für die Teile einer Rückfahrt mit Unterbrechung.)
+function streckenAus(orte, zaehlt) {
   return orte.slice(1).map((b, i) => {
     const a = orte[i];
     return { von: a, bis: b, a: i, b: i + 1, laenge: entfernungKm(a.ort, b.ort), kursHin: kursZwischen(a.ort, b.ort), kursRueck: kursZwischen(b.ort, a.ort),
-      wind: w.windTeilstrecken[i] !== false };
+      wind: zaehlt(a, b, i) };
   });
 }
+// Teilstrecken für Wind und „beim Fahren“, null ohne Fahrtrichtung (z. B. nur Wohnort)
+function streckenMitLaenge(strecken) { return strecken.some(t => t.laenge > 0) ? strecken : null; }
 // "Wohnort → Brücke"
 function teilstreckeTitel(t, rueck) { return rueck ? t.bis.ort.name + " → " + t.von.ort.name : t.von.ort.name + " → " + t.bis.ort.name; }
 // Koordinate für die Adressen der Wetterdienste: immer auf 3 Stellen gerundet, "51.100".
@@ -697,14 +702,15 @@ function windZeile(kmh, grad, boeen) {
 // nicht das Mittel der Fahrt) wie windRelativ. Namen aus den aktuellen Wegpunkten,
 // wenn die Zahl der Teilstrecken noch passt, sonst „Teilstrecke 1“, „Teilstrecke
 // 2“ … (Nummern der Hinfahrt). Die Rückfahrt in umgekehrter Reihenfolge wie in der
-// Karte. null ohne Werte.
-function windGespeichert(f, rueck, w = daten.einstellungen.wetter) {
+// Karte. null ohne Werte. "strecken": die Strecke, zu der die Teilstrecken gehören
+// (Teil einer Rückfahrt mit Zwischenziel, ab 6c; null = nicht bekannt, dann Nummern).
+function windGespeichert(f, rueck, w = daten.einstellungen.wetter, strecken = teilstrecken(w)) {
   if (!istEndlich(f.wind) || !istEndlich(f.boeen)) return null;
   const wind = windZeile(f.wind, istEndlich(f.windRichtung) ? f.windRichtung : null, f.boeen);
   const gespeichert = Array.isArray(f.teilstrecken) ? f.teilstrecken : [];
   // Wie in fahrtGefuehlt: gespeichert sind die Teilstrecken mit Länge, in der Reihenfolge der Hinfahrt
-  const aktuell = teilstrecken(w).filter(t => t.laenge > 0);
-  const reihe = gespeichert.map((t, i) => ({ t, titel: aktuell.length === gespeichert.length ? teilstreckeTitel(aktuell[i], rueck) : "Teilstrecke " + (i + 1) }));
+  const aktuell = (strecken || []).filter(t => t.laenge > 0);
+  const reihe = gespeichert.map((t, i) => ({ t, titel: strecken && aktuell.length === gespeichert.length ? teilstreckeTitel(aktuell[i], rueck) : "Teilstrecke " + (i + 1) }));
   wind.teile = (rueck ? reihe.reverse() : reihe).filter(x => x.t.zaehlt && istEndlich(x.t.wind) && istEndlich(x.t.richtung) && istEndlich(x.t.kurs))
     .map(x => Object.assign({ titel: x.titel }, windRelativ([{ v: x.t.wind, r: x.t.richtung }], x.t.kurs)));
   return wind;
@@ -747,9 +753,14 @@ function abfahrtKosten(b) {
 // Fahrzeit (mit der Dauer der Fahrt). "felder" sind die Viertelstunden für die
 // Zeitleiste. Mit üblicher Abfahrt: "Abfahrt 15:45 statt 16:00: …", sonst die
 // beste Abfahrt und die zu meidende Zeit. Heute zählen nur kommende Abfahrten.
-function abfahrtsfenster(orteDaten, warnungen, datum, f, g, jetzt = null) {
+// Teile einer Rückfahrt mit Unterbrechung (ab 6c): Teil 1 richtet sich nach dem Termin
+// ("nurGeplant": Zeitleiste ohne beste Abfahrt), Teil 2 beginnt nicht vor dem Ende von
+// Teil 1 ("fruehestens", Minuten).
+function abfahrtsfenster(orteDaten, warnungen, datum, f, g, jetzt = null, { nurGeplant = false, fruehestens = 0 } = {}) {
   const von = minutenAus(f.von), bis = minutenAus(f.bis), ab = ueblicheAbfahrt(f);
-  return abfahrtenPruefen(orteDaten, warnungen, datum, g, { erste: von - 30, letzte: bis + 30 - f.dauer, fahrVon: von, fahrBis: bis, dauer: f.dauer,
+  let erste = von - 30;
+  while (erste < Math.min(fruehestens, von)) erste += 15;
+  return abfahrtenPruefen(orteDaten, warnungen, datum, g, { nurGeplant, erste, letzte: bis + 30 - f.dauer, fahrVon: von, fahrBis: bis, dauer: f.dauer,
     ueblich: ab === null ? null : minutenAus(ab), jetzt });
 }
 // Zustand einer Abfahrt bzw. Viertelstunde in Worten: bei Grün „trocken“ bzw.
@@ -788,6 +799,7 @@ function abfahrtenPruefen(orteDaten, warnungen, datum, g, r) {
     else meiden.push({ von: x.minuten, bis: x.minuten + 15, grund: x.grund });
   });
   const zeigen = felder.some(x => x.minuten >= von && x.minuten < bis && x.farbe && x.farbe !== "gruen") || (!!ueblich && ueblich.bewertung.farbe !== "gruen");
+  if (r.nurGeplant) return { felder, kandidaten, beste: null, ueblich, meiden, zeigen, text: null };
   const zustand = k => zustandText(k.bewertung.farbe, k.bewertung.gruende, k.bewertung.werte.niederschlag);
   let text = null;
   if (ueblich) {
@@ -899,10 +911,10 @@ function zeitleisteBalken(ab, fahrt, zeit, erste, ende, heuteIst = true) {
   const von = minutenAus(fahrt.abfahrtAn ? fahrt.abfahrt : fahrt.von);
   const geplant = fahrt.abfahrtAn ? balken("geplant", zeit.verschoben ? (heuteIst ? "heute" : "geändert") : "geplant", von, von + fahrt.dauer)
     : balken("geplant", "Fahrzeit", von, minutenAus(fahrt.bis));
-  const beste = balken("beste", "beste", ab.beste.minuten, ab.beste.minuten + fahrt.dauer);
-  const gleich = beste.von === geplant.von && beste.bis === geplant.bis;
+  const beste = ab.beste && balken("beste", "beste", ab.beste.minuten, ab.beste.minuten + fahrt.dauer);
+  const gleich = !!beste && beste.von === geplant.von && beste.bis === geplant.bis;
   if (gleich) geplant.text += " · beste";
-  const liste = gleich ? [geplant] : [geplant, beste];
+  const liste = gleich || !beste ? [geplant] : [geplant, beste];
   liste.forEach(b => { b.ausrichtung = zeitbalkenAusrichtung(b); });
   return liste;
 }
@@ -934,7 +946,8 @@ function tagesAnsicht(orteDaten, warnungen, datum, h) {
 // Eine Fahrt (Hin- oder Rückfahrt) am Tag "datum" im Zeitfenster "zf" (siehe
 // fahrtZeitfenster, ggf. mit verschobener Abfahrt). "sonnenOrt": Nummer des Orts
 // für Sonnenauf- bzw. -untergang (Hinfahrt Wohnort, Rückfahrt Arbeitsort).
-function fahrtAnsicht(art, strecken, datum, heuteIst, zf, orteDaten, warnungen, jetzt, w, sonnenOrt = 0) {
+// "abfahrten": Vorgaben für das Abfahrtsfenster (Teile einer Rückfahrt mit Unterbrechung).
+function fahrtAnsicht(art, strecken, datum, heuteIst, zf, orteDaten, warnungen, jetzt, w, sonnenOrt = 0, abfahrten = {}) {
   const f = fahrzeitAus(zf), von = zf.vonMs, bis = zf.bisMs;
   const a = { art, name: FAHRT_NAME[art], fahrt: f, zeit: zf, datum, heute: heuteIst, von, bis, vorbei: heuteIst && jetzt >= bis,
     bewertung: null, kleidung: null, wind: null, abfahrt: null, sonne: null, beimFahren: null, grundlage: null };
@@ -952,26 +965,55 @@ function fahrtAnsicht(art, strecken, datum, heuteIst, zf, orteDaten, warnungen, 
   a.wind = windAllgemein(wv.windProben, wv.boeen);
   if (a.wind && strecken) a.wind.teile = windJeTeilstrecke(wv.windJeOrt, strecken, art === "rueckfahrt");
   // Abfahrtsfenster um das (ggf. verschobene) Zeitfenster; heute nur kommende Abfahrten
-  if (!a.vorbei) a.abfahrt = abfahrtsfenster(orteDaten, warnungen, datum, f, w.ampel, heuteIst ? jetzt : null);
+  if (!a.vorbei) a.abfahrt = abfahrtsfenster(orteDaten, warnungen, datum, f, w.ampel, heuteIst ? jetzt : null, abfahrten);
+  return a;
+}
+// Rückfahrt mit Unterbrechung (ab 6c, N9): je Teil Ampel, Wind, Sonne, Warnungen und
+// Zeitleiste für seine Zeit und seine Strecke ("teile", mit "weg" „von → nach“ und
+// "fehlt": Zwischenziel, dessen Wetter noch nicht geladen ist). Für die ganze
+// Rückfahrt: "vorbei" nach Teil 2, die schlechtere Ampel der noch offenen Teile (für
+// die Kachel) und die gemeinsame Kleidung mit dem maßgeblichen Teil.
+function unterbrechungAnsicht(datum, heuteIst, zf, jetzt, w) {
+  const teile = zf.teile.map((t, i) => {
+    const r = teilRoute(i, zf.ziel, w), wege = wegWetter(r.orte);
+    const a = fahrtAnsicht("rueckfahrt", streckenMitLaenge(r.strecken), datum, heuteIst, t, wege.orteDaten, wege.warnungen, jetzt, w,
+      r.mitZiel ? r.orte.length - 1 : Math.max(0, r.orte.findIndex(x => x.rolle === "arbeitsort")), i === 0 ? { nurGeplant: true } : { fruehestens: zf.teile[0].bisMin });
+    const ziel = r.mitZiel && !wege.orteDaten && wetter.vorhersage && !ortSuche(wetter.vorhersage)(zf.ziel) ? zf.ziel.name : null;
+    return Object.assign(a, { art: ABFAHRTEN[i + 1], name: abfahrtName(ABFAHRTEN[i + 1], true), teil: i + 1, weg: teilWeg(i, zf.ziel, w), fehlt: ziel });
+  });
+  const a = { art: "rueckfahrt", name: FAHRT_NAME.rueckfahrt, fahrt: fahrzeitAus(zf), zeit: zf, datum, heute: heuteIst, von: zf.vonMs, bis: zf.bisMs, vorbei: heuteIst && jetzt >= zf.bisMs,
+    bewertung: null, kleidung: null, wind: null, abfahrt: null, sonne: null, beimFahren: null, grundlage: null, teile, aufenthalt: aufenthaltText(zf.teile), massgeblich: null };
+  const offen = teile.some(t => !t.vorbei) ? teile.filter(t => !t.vorbei) : teile;
+  if (offen.every(t => t.bewertung)) {
+    const schlechter = offen.reduce((x, t) => AMPELFARBEN.indexOf(t.bewertung.farbe) > AMPELFARBEN.indexOf(x.bewertung.farbe) ? t : x);
+    Object.assign(a, { bewertung: schlechter.bewertung, bewertungVon: schlechter.name });
+  }
+  if (teile.every(t => t.bewertung)) {
+    Object.assign(a, gemeinsameEmpfehlung(teile.map(t => ({ gefuehlt: t.bewertung.werte.gefuehlt, beimFahren: t.beimFahren, regen: t.bewertung.werte.regenWahrscheinlichkeit })), w.kleidung));
+    // Fett bzw. für VoiceOver „Stufe nach …“ nur bei dem Teil, der für die Stufe maßgeblich ist
+    teile.forEach(t => { t.grundlage = a.massgeblich.stufe.includes(t.teil) ? a.grundlage : null; });
+  }
   return a;
 }
 // Hin- und Rückfahrt eines Fahrtags mit den Warnungen des Tages (heute nur die,
 // die noch gelten) und dem Hinweis, was für die Rückfahrt einzupacken ist.
 // "zeiten" (ab 6b): die Zeitfenster des Tages aus fahrtZeitenAm.
 function fahrtagAnsicht(datum, h, orte, orteDaten, alleWarnungen, jetzt, w) {
-  const strecken = teilstrecken(w);
   // Wind je Teilstrecke; ohne Strecke (z. B. nur Wohnort) nur mit Himmelsrichtung
-  const mitStrecke = strecken.some(t => t.laenge > 0) ? strecken : null;
+  const mitStrecke = streckenMitLaenge(teilstrecken(w));
   // Sonne: Hinfahrt am Wohnort, Rückfahrt am Arbeitsort (ohne den jeweiligen Ort der erste bzw. letzte)
   const ortNr = rolle => Math.max(0, orte.findIndex(x => x.rolle === rolle));
   const arbeit = orte.findIndex(x => x.rolle === "arbeitsort");
   const heuteIst = datum === h;
   const t = { datum, heute: heuteIst, zeiten: fahrtZeitenAm(datum, { w }) };
-  t.fahrten = FAHRTARTEN.map(art => fahrtAnsicht(art, mitStrecke, datum, heuteIst, t.zeiten[art], orteDaten, alleWarnungen, jetzt, w,
+  t.fahrten = FAHRTARTEN.map(art => t.zeiten[art].teile ? unterbrechungAnsicht(datum, heuteIst, t.zeiten[art], jetzt, w) : fahrtAnsicht(art, mitStrecke, datum, heuteIst, t.zeiten[art], orteDaten, alleWarnungen, jetzt, w,
     art === "hinfahrt" ? ortNr("wohnort") : arbeit < 0 ? orte.length - 1 : arbeit));
   const [hin, rueck] = t.fahrten;
   t.kleidungsHinweis = !hin.vorbei ? kleidungsHinweis(hin.kleidung, rueck.kleidung) : null;
-  t.warnungen = tagesAnsicht(null, alleWarnungen, datum, h).warnungen.filter(wn => !heuteIst || wn.ende === null || wn.ende > jetzt);
+  // Ab 6c auch die Warnungen am Zwischenziel dieses Tages
+  const ziel = rueck.teile && zielGilt(rueck.zeit.ziel, w) ? [zielOrt(rueck.zeit.ziel)] : [];
+  const tagWarnungen = ziel.length ? warnungenZusammen(ortSuche(wetter.warnungen), orte.concat(ziel)) : alleWarnungen;
+  t.warnungen = tagesAnsicht(null, tagWarnungen, datum, h).warnungen.filter(wn => !heuteIst || wn.ende === null || wn.ende > jetzt);
   return t;
 }
 // Ansicht für den Zeitpunkt "jetzt" aus den Einstellungen und dem Zwischenspeicher:
@@ -1017,6 +1059,9 @@ function wetterAnsicht(jetzt = Date.now()) {
   // Der angezeigte Fahrtag (nach der Auswahl; beim weiteren Ort der nächste) mit seinen Fahrten und Warnungen
   a.tag = (a.auswahl.wert === "heute" ? a.heute : a.naechsterTag) || null;
   a.fahrten = a.tag ? a.tag.fahrten : [];
+  // Warngebiet des Zwischenziels, wenn der angezeigte Tag über eins führt (ab 6c)
+  const ziel = a.auswahl.wert !== "ort" && a.tag && a.tag.zeiten.rueckfahrt.teile && a.tag.zeiten.rueckfahrt.ziel, zielGebiet = zielGilt(ziel, w) && sucheW(ziel);
+  if (zielGebiet && a.quellen.warnungen.gebiete) a.quellen.warnungen.gebiete.push({ rolle: "zwischenziel", titel: "Zwischenziel", name: ziel.name, abgedeckt: zielGebiet.abgedeckt, gebiet: zielGebiet.gebiet });
   a.warnungen = a.tag ? a.tag.warnungen : [];
   a.kleidungsHinweis = a.tag ? a.tag.kleidungsHinweis : null;
   return a;
@@ -1024,12 +1069,17 @@ function wetterAnsicht(jetzt = Date.now()) {
 
 // Vorhersage und Warnungen der Strecke aus dem Zwischenspeicher (orteDaten null ohne passende Vorhersage)
 function streckeWetter(w = daten.einstellungen.wetter) {
-  const orte = streckenOrte(w), nurOrte = orte.map(x => x.ort), sucheW = ortSuche(wetter.warnungen);
+  return wegWetter(streckenOrte(w));
+}
+// … und für beliebige Orte (Einträge wie in streckenOrte), z. B. einen Teil der Rückfahrt
+function wegWetter(orte) {
+  const nurOrte = orte.map(x => x.ort), sucheW = ortSuche(wetter.warnungen);
   return { orte, orteDaten: datenDerOrte(ortSuche(wetter.vorhersage), nurOrte), warnungen: datenDerOrte(sucheW, nurOrte) ? warnungenZusammen(sucheW, orte) : [] };
 }
 // Vorschau „Abfahrt … ändern“: Zeitfenster und Ampel der Fahrt "art" am Tag "datum" mit der Abfahrt "neu"
 function abfahrtVorschau(art, neu, datum) {
-  const w = daten.einstellungen.wetter, zf = fahrtZeitenAm(datum, { plan: planMitVerschiebung(datum, art, neu) })[art], s = streckeWetter(w);
+  const w = daten.einstellungen.wetter, z = fahrtZeitenAm(datum, { plan: planMitVerschiebung(datum, art, neu) }), zf = abfahrtFenster(z, art);
+  const s = z.rueckfahrt.teile && art !== "hinfahrt" ? wegWetter(teilRoute(art === "rueckfahrt2" ? 1 : 0, z.rueckfahrt.ziel, w).orte) : streckeWetter(w);
   return { zf, bewertung: s.orteDaten ? fahrtBewerten(s.orteDaten, s.warnungen, zf.vonMs, zf.bisMs, w.ampel) : null };
 }
 
@@ -1049,30 +1099,50 @@ function arbeitswegOrte(w = daten.einstellungen.wetter) { return streckenOrte(w)
 // Ab 5e mit dem tatsächlichen Zeitfenster: "zeiten" je Fahrt (z. B. das bei einem
 // Eintrag gespeicherte), sonst (ab 6b) die Zeiten des Datums aus fahrtZeitenAm:
 // eingetragene Vorlage bzw. Tagesplan, mit der verschobenen Abfahrt.
+// Ab 6c: Mit Unterbrechung der Rückfahrt je Teil die Werte und Zeiten auf seiner
+// Strecke, dazu die gemeinsamen Werte und die gemeinsame Empfehlung; fehlt das Wetter
+// eines Teils (z. B. Zwischenziel nicht geladen), bleibt nur die Rückfahrt ohne Wetter.
+// "orteDaten": Daten der Orte in der Reihenfolge der Strecke oder eine ortSuche.
 function fahrtenWetter(orteDaten, datum, quelle, stand, berechnet = Date.now(), zeiten = null) {
   const w = daten.einstellungen.wetter;
+  const suche = typeof orteDaten === "function" ? orteDaten : ortSuche({ schluessel: schluesselDerOrte(arbeitswegOrte(w)), orte: orteDaten });
   const r1 = x => Math.round(x * 10) / 10;
-  const strecken = teilstrecken(w);
-  const mitStrecke = strecken.some(t => t.laenge > 0) ? strecken : null;
-  const zeitenAm = zeiten || fahrtZeitenAm(datum);
-  const fahrt = art => {
-    const zf = zeitenAm[art], von = zf.vonMs, bis = zf.bisMs;
-    const b = fahrtBewerten(orteDaten, [], von, bis, w.ampel);
+  const zeitenAm = zeiten || fahrtZeitenAm(datum), normal = { orte: streckenOrte(w), strecken: teilstrecken(w) };
+  // Wetterwerte (WETTERWERTE_FAHRT) einer Fahrt bzw. eines Teils auf ihrer Strecke und die ungerundeten Werte für die Empfehlung; null ohne Wetter
+  const werte = (art, zf, weg) => {
+    const od = datenDerOrte(suche, weg.orte.map(x => x.ort)), von = zf.vonMs, bis = zf.bisMs;
+    const b = od && fahrtBewerten(od, [], von, bis, w.ampel);
     if (!b) return null;
     const v = b.werte;
     const wind = v.windProben.length ? v.windProben.reduce((x, p) => x + p.v, 0) / v.windProben.length : 0;
-    const g = fahrtGefuehlt(orteDaten, mitStrecke, von, bis, fahrgeschwindigkeit(art, w).kmh, art === "rueckfahrt");
-    const sg = stufenGrundlage(v.gefuehlt, g, w.kleidung);
-    const kl = kleidungFuer(sg.wert, v.regenWahrscheinlichkeit, w.kleidung);
-    return Object.assign({ temperatur: r1(v.temperatur), gefuehlt: r1(v.gefuehlt), niederschlag: v.niederschlag, regenWahrscheinlichkeit: v.regenWahrscheinlichkeit,
-      wind: r1(wind), boeen: r1(v.boeen), ampel: b.farbe, kleidung: kl.stufe.id, empfehlung: Object.assign({}, kl.bereiche), regenkleidung: kl.mitRegen, rueckmeldung: null },
-      fahrtGefuehltSpeichern(g), { grundlage: sg.grundlage, empfohlenAm: new Date(berechnet).toISOString() },
-      // Ab 5e: Zeitfenster, für das das Wetter berechnet wurde, die tatsächliche und ggf. die geplante Abfahrt
-      { von: zf.von, bis: zf.bis, abfahrt: zf.abfahrt, geplanteAbfahrt: zf.geplanteAbfahrt },
-      // Ab 5f: Bereiche und Kommentar zur Rückmeldung (erst nach der Fahrt; ab 5g je Bereich ein Urteil)
-      { rueckmeldungBereiche: {}, rueckmeldungKommentar: "" });
+    const g = fahrtGefuehlt(od, streckenMitLaenge(weg.strecken), von, bis, fahrgeschwindigkeit(art, w).kmh, art === "rueckfahrt");
+    return { gefuehlt: v.gefuehlt, beimFahren: g, regen: v.regenWahrscheinlichkeit,
+      felder: Object.assign({ temperatur: r1(v.temperatur), gefuehlt: r1(v.gefuehlt), niederschlag: v.niederschlag, regenWahrscheinlichkeit: v.regenWahrscheinlichkeit,
+        wind: r1(wind), boeen: r1(v.boeen), ampel: b.farbe }, fahrtGefuehltSpeichern(g),
+        // Ab 5e: Zeitfenster, für das das Wetter berechnet wurde, die tatsächliche und ggf. die geplante Abfahrt
+        { von: zf.von, bis: zf.bis, abfahrt: zf.abfahrt, geplanteAbfahrt: zf.geplanteAbfahrt }) };
   };
-  const hin = fahrt("hinfahrt"), rueck = fahrt("rueckfahrt");
+  // Empfehlung zu den Werten; Bereiche und Kommentar zur Rückmeldung (ab 5f) erst nach der Fahrt
+  // (Reihenfolge der Felder wie bisher)
+  const nur = (felder, von, bis) => Object.fromEntries(WETTERWERTE_FAHRT.slice(von, bis).map(k => [k, felder[k]]));
+  const fahrt = (felder, grundlage, kl) => Object.assign(nur(felder, 0, 7), { kleidung: kl.stufe.id, empfehlung: Object.assign({}, kl.bereiche), regenkleidung: kl.mitRegen, rueckmeldung: null },
+    nur(felder, 7, 13), { grundlage, empfohlenAm: new Date(berechnet).toISOString() }, nur(felder, 13), { rueckmeldungBereiche: {}, rueckmeldungKommentar: "" });
+  const einfach = art => {
+    const x = werte(art, zeitenAm[art], normal);
+    if (!x) return null;
+    const sg = stufenGrundlage(x.gefuehlt, x.beimFahren, w.kleidung);
+    return fahrt(x.felder, sg.grundlage, kleidungFuer(sg.wert, x.regen, w.kleidung));
+  };
+  const geteilt = zf => {
+    // Strecke eines gespeicherten Eintrags nicht mehr bekannt (siehe gespeicherteZeiten)
+    if (zf.wegUnbekannt) return null;
+    const routen = zf.teile.map((t, i) => teilRoute(i, zf.ziel, w)), je = zf.teile.map((t, i) => werte("rueckfahrt", t, routen[i]));
+    if (!je.every(Boolean)) return null;
+    const em = gemeinsameEmpfehlung(je, w.kleidung), teile = je.map(x => x.felder);
+    return Object.assign(fahrt(gemeinsameWerte(teile, em.grundlage), em.grundlage, em.kleidung), { unterbrechung: { zwischenziel: routen[0].mitZiel, massgeblich: em.massgeblich, teile } });
+  };
+  const hin = einfach("hinfahrt"), rueck = zeitenAm.rueckfahrt.teile ? geteilt(zeitenAm.rueckfahrt) : einfach("rueckfahrt");
+  if (rueck && !rueck.unterbrechung) rueck.unterbrechung = null;
   return hin || rueck ? { quelle, stand: new Date(stand).toISOString(), hin, rueck } : null;
 }
 // Felder einer gespeicherten Fahrt, die nur aus dem Wetter und dem Zeitfenster
@@ -1085,9 +1155,9 @@ const WETTERWERTE_FAHRT = ["temperatur", "gefuehlt", "niederschlag", "regenWahrs
 // Wohn- und Arbeitsort gehört). Für den Eintrag zählen nur die Orte der Strecke,
 // nicht die übrigen Orte derselben Abfrage (z. B. der weitere Ort).
 function wetterAusVorhersage(datum, zeiten = null, jetzt = Date.now()) {
-  const v = wetter.vorhersage, orteDaten = datenDerOrte(ortSuche(v), arbeitswegOrte());
-  if (!orteDaten) return null;
-  try { return fahrtenWetter(orteDaten, datum, "vorhersage", v.stand, jetzt, zeiten); } catch (e) { return null; }
+  const v = wetter.vorhersage;
+  if (!v || !arbeitswegOrte().length) return null;
+  try { return fahrtenWetter(ortSuche(v), datum, "vorhersage", v.stand, jetzt, zeiten); } catch (e) { return null; }
 }
 // Gespeichertes Zeitfenster einer Fahrt (ab 5e) im Format von fahrtZeitfenster; null vor 5e
 function gespeichertesZeitfenster(art, datum, fw) {
@@ -1100,10 +1170,27 @@ function gespeichertesZeitfenster(art, datum, fw) {
 // Die Zeitfenster eines Eintrags für „Wetter nachtragen“: die gespeicherten. Hat eine
 // Fahrt Wetter ohne Zeitfenster (von vor 5e), gelten die Einstellungen; ohne Wetter
 // (ab 6b) die Zeiten der eingetragenen Vorlage bzw. des Tagesplans (fahrtZeitenAm).
+// Ab 6c mit den gespeicherten Teilen der Rückfahrt; das Zwischenziel kommt aus der
+// Vorlage. Passt die Strecke nicht mehr zur gespeicherten, ist sie "wegUnbekannt".
 function gespeicherteZeiten(e) {
   const ew = e.wetter || {}, vor5e = [ew.hin, ew.rueck].some(f => f && !f.von), sonst = vor5e ? null : fahrtZeitenAm(e.datum, { eintrag: e });
-  return Object.fromEntries([["hinfahrt", "hin"], ["rueckfahrt", "rueck"]].map(([art, k]) =>
-    [art, gespeichertesZeitfenster(art, e.datum, ew[k]) || (sonst ? sonst[art] : fahrtZeitfenster(art, e.datum))]));
+  const zeiten = Object.fromEntries([["hinfahrt", "hin"], ["rueckfahrt", "rueck"]].map(([art, k]) =>
+    [art, gespeichertesZeitfenster(art, e.datum, mitTeilen(ew[k])) || (sonst ? sonst[art] : fahrtZeitfenster(art, e.datum))]));
+  const u = ew.rueck && ew.rueck.unterbrechung;
+  if (u) {
+    const routen = gespeicherteRouten(e), teile = u.teile.map((t, i) => gespeichertesZeitfenster(ABFAHRTEN[i + 1], e.datum, t));
+    zeiten.rueckfahrt = Object.assign(rueckfahrtAusTeilen(teile, routen && routen[0].ziel), { wegUnbekannt: u.zwischenziel && !routen });
+  }
+  return zeiten;
+}
+// Gespeicherte Fahrt "alt" mit den Wetterwerten und Zeiten (WETTERWERTE_FAHRT, Teile)
+// aus "neu"; Empfehlung und Rückmeldung bleiben (B22). Der für die Empfehlung
+// maßgebliche Teil gehört zur Empfehlung: Er bleibt, wenn "alt" auch Teile hat.
+function nurWetterwerte(alt, neu) {
+  const erg = Object.assign({}, alt, Object.fromEntries(WETTERWERTE_FAHRT.map(f => [f, neu[f]])));
+  if (neu.unterbrechung) erg.unterbrechung = Object.assign({}, neu.unterbrechung, { massgeblich: alt.unterbrechung ? alt.unterbrechung.massgeblich : { stufe: [], regen: [] } });
+  else if ("unterbrechung" in alt) erg.unterbrechung = null;
+  return erg.unterbrechung ? mitTeilen(erg) : erg;
 }
 // Beim Speichern eines Eintrags: Arbeitsweg bekommt das Wetter (falls noch keins
 // gespeichert ist und die Vorhersage den Tag abdeckt), alle anderen keins. Ab 6b zu
@@ -1116,21 +1203,26 @@ function eintragWetterSetzen(e, jetzt = Date.now()) {
   if (e.wetter) return;
   const zeiten = fahrtZeitenAm(e.datum, { eintrag: e }), plan = fahrtZeitenAm(e.datum, { eintrag: null });
   const neu = wetterAusVorhersage(e.datum, zeiten, jetzt);
+  // Verlauf einer Fahrt: ihre Zeiten, mit Unterbrechung die der Teile und das Zwischenziel mit seinen Wegpunkten
+  const verlauf = zf => JSON.stringify((zf.teile || [zf]).map(t => [t.von, t.bis]).concat(zf.ziel ? [ortSchluessel(zf.ziel), kanonisch(zf.ziel.wegpunkte)] : []));
   const arten = [["hinfahrt", "hin"], ["rueckfahrt", "rueck"]]
-    .filter(([art, k]) => neu && neu[k] && jetzt >= zeiten[art].vonMs && (zeiten[art].von !== plan[art].von || zeiten[art].bis !== plan[art].bis));
+    .filter(([art, k]) => neu && neu[k] && jetzt >= zeiten[art].vonMs && verlauf(zeiten[art]) !== verlauf(plan[art]));
   if (arten.length) {
     const ausPlan = wetterAusVorhersage(e.datum, plan, jetzt);
-    arten.forEach(([, k]) => { if (ausPlan && ausPlan[k]) neu[k] = Object.assign({}, ausPlan[k], Object.fromEntries(WETTERWERTE_FAHRT.map(f => [f, neu[k][f]]))); });
+    arten.forEach(([, k]) => { if (ausPlan && ausPlan[k]) neu[k] = nurWetterwerte(ausPlan[k], neu[k]); });
   }
   e.wetter = neu;
 }
 // Fehlen einer gespeicherten Fahrt die Werte „beim Fahren“ (Wetter von vor 5d)?
-function ohneBeimFahren(ew) { return !!ew && [ew.hin, ew.rueck].some(f => f && f.beimFahren === null); }
+function ohneBeimFahren(ew) { return !!ew && [ew.hin, mitTeilen(ew.rueck)].some(f => f && f.beimFahren === null); }
+// Fehlt einem Eintrag nur das Wetter der Rückfahrt mit Unterbrechung (ab 6c, z. B. weil
+// das Zwischenziel beim Eintragen noch nicht geladen war)?
+function ohneRueckfahrt(e) { return !!e.wetter && !!e.wetter.hin && !e.wetter.rueck && !!fahrtZeitenAm(e.datum, { eintrag: e }).rueckfahrt.teile; }
 // Vergangene Fahrten zur Arbeit ohne Wetter, mit dem Wetter aus der Vorhersage
 // oder (ab 5d) mit Rückblick-Wetter ohne die Werte „beim Fahren“ (ab Beginn des Rückblicks)
 function rueckblickKandidaten(h = heute()) {
   return daten.eintraege.filter(e => mitWetter(e) && e.datum < h && e.datum >= RUECKBLICK_AB &&
-    (!e.wetter || e.wetter.quelle === "vorhersage" || ohneBeimFahren(e.wetter)))
+    (!e.wetter || e.wetter.quelle === "vorhersage" || ohneBeimFahren(e.wetter) || ohneRueckfahrt(e)))
     .sort((a, b) => a.datum.localeCompare(b.datum));
 }
 // Rückblick in ein gespeichertes Wetter übernehmen ("alt" darf null sein):
@@ -1140,21 +1232,32 @@ function rueckblickKandidaten(h = heute()) {
 //   dabei bleiben empfohlene Kleidung (Stufe, Empfehlung, Regenkleidung, Grundlage,
 //   Zeitpunkt der Empfehlung) und Rückmeldung (ab 5f mit Bereichen und Kommentar);
 //   eine Fahrt ohne Rückblick bleibt.
+// Mit Unterbrechung (ab 6c) je Teil; eine noch fehlende Rückfahrt mit Unterbrechung
+// kommt auch zu Rückblick-Wetter dazu.
 function rueckblickUebernehmen(alt, neu) {
   const MESS = Object.keys(FAHRT_WERTE_11);
   if (alt && alt.quelle === "rueckblick") {
-    const ergaenzt = art => alt[art] && neu[art] && alt[art].beimFahren === null
-      ? Object.assign({}, alt[art], Object.fromEntries(MESS.map(k => [k, neu[art][k]]))) : alt[art];
+    const mess = (a, n) => a.beimFahren === null ? Object.assign({}, a, Object.fromEntries(MESS.map(k => [k, n[k]]))) : a;
+    const ergaenzt = art => {
+      const a = alt[art], n = neu[art];
+      if (!a) return n && n.unterbrechung ? n : a;
+      if (!n || !a.unterbrechung) return n && !n.unterbrechung ? mess(a, n) : a;
+      return n.unterbrechung ? mitTeilen(Object.assign({}, a, { unterbrechung: Object.assign({}, a.unterbrechung, { teile: a.unterbrechung.teile.map((t, i) => mess(t, n.unterbrechung.teile[i])) }) })) : a;
+    };
     return Object.assign({}, alt, { hin: ergaenzt("hin"), rueck: ergaenzt("rueck") });
   }
   const erg = Object.assign({}, neu);
   ["hin", "rueck"].forEach(art => {
     const a = alt && alt[art];
     if (a && !neu[art]) erg[art] = a;
-    else if (a && a.kleidung) erg[art] = Object.assign({}, neu[art], { kleidung: a.kleidung, empfehlung: a.empfehlung, regenkleidung: a.regenkleidung,
+    else if (a && a.kleidung) erg[art] = Object.assign({}, neu[art], mitMassgeblich(neu[art], a), { kleidung: a.kleidung, empfehlung: a.empfehlung, regenkleidung: a.regenkleidung,
       rueckmeldung: a.rueckmeldung, rueckmeldungBereiche: a.rueckmeldungBereiche, rueckmeldungKommentar: a.rueckmeldungKommentar, grundlage: a.grundlage, empfohlenAm: a.empfohlenAm });
   });
   return erg;
+}
+// Der maßgebliche Teil gehört zur gespeicherten Empfehlung "alt"
+function mitMassgeblich(neu, alt) {
+  return neu.unterbrechung && alt.unterbrechung ? { unterbrechung: Object.assign({}, neu.unterbrechung, { massgeblich: alt.unterbrechung.massgeblich }) } : {};
 }
 // Abschnitte für die Abfragen: aufeinanderfolgende Daten, je höchstens RUECKBLICK_TAGE Tage
 function rueckblickAbschnitte(liste) {
@@ -1174,7 +1277,8 @@ function wetterKennzahlen(h = heute()) {
   const arbeit = daten.eintraege.filter(e => mitWetter(e) && e.datum <= h);
   const zaehlen = liste => {
     const mit = liste.filter(e => e.wetter);
-    const fahrten = e => [e.wetter.hin, e.wetter.rueck].filter(Boolean);
+    // Eine Rückfahrt mit Unterbrechung ist eine Fahrt mit den gemeinsamen Werten ihrer Teile
+    const fahrten = e => [e.wetter.hin, mitTeilen(e.wetter.rueck)].filter(Boolean);
     const regen = mit.filter(e => fahrten(e).some(f => f.niederschlag >= 0.1));
     const alle = mit.flatMap(fahrten);
     return {

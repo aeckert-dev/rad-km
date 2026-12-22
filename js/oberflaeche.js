@@ -141,6 +141,7 @@ function zeichnen(ganz = false) {
   }
   html += bildschirme[aktiverTab]();
   inhaltSetzen(html, ganz);
+  if (unterseite && unterseite.nachher) unterseite.nachher();
 }
 // Inhalt ersetzen. Sind die Felder für „Andere“ im Tagesplan in Benutzung (ab 6b),
 // bleiben sie stehen und nur alles davor und danach wird ersetzt: Sonst schlösse

@@ -37,6 +37,7 @@ const DATEIEN = [
   "js/wetter.js",
   "js/fahrtag.js",
   "js/tagesplan.js",
+  "js/unterbrechung.js",
   "js/abwesenheit.js",
   "js/gefuehlt.js",
   "js/orte.js",

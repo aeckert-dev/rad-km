@@ -305,27 +305,52 @@ function kleidungInEinemFeld(f) {
 // Stehen · beim Fahren“ und je Körperbereich (vor 5d in einer Zeile), Wind mit
 // Pfeilen je Teilstrecke und die Rückmeldung zur Kleidung
 function eintragFahrtHtml(e, art) {
-  const f = e.wetter[art], rueck = art === "rueck", name = rueck ? "Rückfahrt" : "Hinfahrt";
+  const f = mitTeilen(e.wetter[art]), rueck = art === "rueck", name = rueck ? "Rückfahrt" : "Hinfahrt";
   if (!f) return '<div class="eintrag-wetter"><strong>' + name + '</strong> <span class="klein">ohne Wetter</span></div>';
-  let html = '<div class="karte eintrag-fahrt"><h3>' + name + (f.von ? ' <span class="klein">' + f.von + '–' + f.bis + '</span>' : "") + '</h3>';
-  // Ab 5e: tatsächliche Abfahrt nach „Abfahrt heute ändern“ (bis 5h „Heute später los“)
-  if (f.geplanteAbfahrt) html += '<div class="verschoben">⏰ Abfahrt ' + f.abfahrt + ' statt ' + f.geplanteAbfahrt + '</div>';
+  if (f.unterbrechung) return eintragUnterbrechungHtml(e, f);
+  return '<div class="karte eintrag-fahrt">' + eintragWerteHtml(f, name) + '<div style="margin-top:6px">👕 Kleidung</div>' + eintragGefuehltHtml(f) + eintragKleidungHtml(f) +
+    eintragWindHtml(windGespeichert(f, rueck)) + eintragRueckmeldungHtml(e, art, f) + '</div>';
+}
+// Bausteine einer gespeicherten Fahrt bzw. (ab 6c) eines Teils: Titel mit Zeit,
+// verschobene Abfahrt, Ampel und Werte
+function eintragWerteHtml(f, name, weg = null) {
   const a = ampelGespeichert(f);
-  html += '<div class="ampelzeile">' + (a.passt ? ampelText(a) : ampelHtml(f.ampel) + '<strong>' + FARBWORT[f.ampel] + '</strong>') + '</div>' +
+  return '<h3>' + name + (f.von ? ' <span class="klein">' + f.von + '–' + f.bis + '</span>' : "") + '</h3>' +
+    // Ab 5e: tatsächliche Abfahrt nach „Abfahrt heute ändern“ (bis 5h „Heute später los“)
+    (f.geplanteAbfahrt ? '<div class="verschoben">⏰ Abfahrt ' + f.abfahrt + ' statt ' + f.geplanteAbfahrt + '</div>' : "") +
+    (weg ? '<div class="klein teil-weg">' + esc(weg) + '</div>' : "") +
+    '<div class="ampelzeile">' + (a.passt ? ampelText(a) : ampelHtml(f.ampel) + '<strong>' + FARBWORT[f.ampel] + '</strong>') + '</div>' +
     '<div class="klein">' + werteText(f, false) + '</div>';
-  // Kleidung: „im Stehen … · beim Fahren …“ wie in der Karte, fett die Grundlage der Stufe
+}
+// „im Stehen … · beim Fahren …“ wie in der Karte, fett die Grundlage der Stufe
+function eintragGefuehltHtml(f, grundlage = f.grundlage) {
   const g = istEndlich(f.beimFahren) ? { beimFahren: f.beimFahren, ohneRichtung: false, lage: windLageGespeichert(f) } : null;
-  html += '<div style="margin-top:6px">👕 Kleidung</div><div class="klein">' + gefuehltZeileHtml({ beimFahren: g, grundlage: f.grundlage }, f.gefuehlt, f.geschwindigkeit) + '</div>';
-  if (f.kleidung) {
-    // Vor 5d stand alles in einem Feld (Oberkörper): eine Zeile wie bisher. Sonst je
-    // Bereich; „wegen Regen angepasst“ je Bereich ist nicht gespeichert, nur ob ein Regenzusatz galt
-    if (kleidungInEinemFeld(f)) html += '<div>' + esc(fahrtKleidungText(f)) + '</div>';
-    else html += kleidungBereicheHtml({ bereiche: f.empfehlung, regenBereiche: [] }) + (f.regenkleidung ? '<div class="klein">☔ + Regenzeug</div>' : "");
-  }
-  const wind = windGespeichert(f, rueck);
-  if (wind) html += windHtml(wind);
-  if (f.kleidung) html += rueckmeldungAn() ? '<div class="klein" style="margin-top:6px">Wie war die Kleidung?</div>' + rueckmeldungKnoepfe(e, art, f, true) : rueckmeldungText(f);
-  return html + '</div>';
+  return '<div class="klein">' + gefuehltZeileHtml({ beimFahren: g, grundlage }, f.gefuehlt, f.geschwindigkeit) + '</div>';
+}
+function eintragKleidungHtml(f) {
+  if (!f.kleidung) return "";
+  // Vor 5d stand alles in einem Feld (Oberkörper): eine Zeile wie bisher. Sonst je
+  // Bereich; „wegen Regen angepasst“ je Bereich ist nicht gespeichert, nur ob ein Regenzusatz galt
+  return kleidungInEinemFeld(f) ? '<div>' + esc(fahrtKleidungText(f)) + '</div>'
+    : kleidungBereicheHtml({ bereiche: f.empfehlung, regenBereiche: [] }) + (f.regenkleidung ? '<div class="klein">☔ + Regenzeug</div>' : "");
+}
+function eintragWindHtml(wind) { return wind ? windHtml(wind) : ""; }
+function eintragRueckmeldungHtml(e, art, f) {
+  return !f.kleidung ? "" : rueckmeldungAn() ? '<div class="klein" style="margin-top:6px">Wie war die Kleidung?</div>' + rueckmeldungKnoepfe(e, art, f, true) : rueckmeldungText(f);
+}
+// Gespeicherte Rückfahrt mit Unterbrechung (ab 6c, N9): beide Teile mit ihren Werten,
+// Aufenthalt und einmal die gemeinsame Kleidung mit der Rückmeldung. Ortsnamen sind
+// nicht gespeichert: Sie stehen nur da, wenn Kurs und Länge der Teilstrecken noch zur
+// eingetragenen Vorlage passen (gespeicherteRouten); sonst „Teilstrecke 1“ …
+function eintragUnterbrechungHtml(e, f) {
+  const u = f.unterbrechung, routen = gespeicherteRouten(e), aufenthalt = aufenthaltText(u.teile);
+  const teile = u.teile.map((t, i) => '<div class="karte eintrag-fahrt">' + eintragWerteHtml(t, abfahrtName(ABFAHRTEN[i + 1], true), routen && routen[i].weg) +
+    eintragGefuehltHtml(t, u.massgeblich.stufe.includes(i + 1) ? f.grundlage : null) +
+    eintragWindHtml(windGespeichert(t, true, undefined, u.zwischenziel ? (routen ? routen[i].strecken : null) : undefined)) + '</div>');
+  const text = massgeblichText(u.massgeblich);
+  return teile[0] + (aufenthalt ? aufenthaltHtml(aufenthalt, routen && routen[0].ziel.name) : "") + teile[1] +
+    (f.kleidung ? '<div class="karte eintrag-fahrt rueck-kleidung"><h3>👕 Kleidung für die Rückfahrt</h3>' + (text ? '<div class="klein">' + text + '</div>' : "") +
+      eintragKleidungHtml(f) + eintragRueckmeldungHtml(e, "rueck", f) + '</div>' : "");
 }
 
 // Zustand des gerade geöffneten Eintrags-Formulars
@@ -484,9 +509,11 @@ async function eintragSpeichern() {
     zeichnen();
     const e = eintragAm(datum);
     // Ab 6b: Passt eine verschobene Abfahrt nicht zur eingetragenen Vorlage, gelten deren Zeiten ohne sie
-    const z = fahrtZeitenAm(datum), ohne = !formEintrag.id && z.eingetragen && !z.plan.rueckfall ? FAHRTARTEN.filter(art => z.unwirksam[art]) : [];
-    meldung("Gespeichert: " + kmText(km) + " km" + (e && e.wetter ? ", mit Wetter" : "") +
-      (ohne.length ? ". Die verschobene Abfahrt passt nicht zu „" + z.eingetragen.name + "“ und gilt nicht (" + ohne.map(art => FAHRT_NAME[art]).join(", ") + ")" : ""), ohne.length ? { dauer: 6000 } : {});
+    const z = fahrtZeitenAm(datum), ohne = !formEintrag.id && z.eingetragen && !z.plan.rueckfall ? ABFAHRTEN.filter(art => z.unwirksam[art]) : [];
+    // Ab 6c: Ist das Zwischenziel noch nicht geladen, fehlt nur das Wetter der Rückfahrt
+    const ohneRueck = e && ohneRueckfahrt(e), geteilt = !!z.rueckfahrt.teile || ohne.includes("rueckfahrt2");
+    meldung("Gespeichert: " + kmText(km) + " km" + (ohneRueck ? ", mit Wetter der Hinfahrt. Das der Rückfahrt fehlt noch und lässt sich ab morgen mit „Wetter nachtragen“ ergänzen" : e && e.wetter ? ", mit Wetter" : "") +
+      (ohne.length ? ". Die verschobene Abfahrt passt nicht zu „" + z.eingetragen.name + "“ und gilt nicht (" + ohne.map(art => abfahrtName(art, geteilt)).join(", ") + ")" : ""), ohne.length || ohneRueck ? { dauer: 6000 } : {});
   }
 }
 

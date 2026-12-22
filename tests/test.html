@@ -63,13 +63,19 @@ function wirft(text, fn, teil) {
   catch (e) { const ok = !teil || e.message.includes(teil); zeile(ok, text, ok ? "" : "Meldung: " + e.message); }
 }
 const kopie = x => JSON.parse(JSON.stringify(x));
+const ohneId = ({ id, ...rest }) => rest;
 // Standard-Wetter-Einstellungen der App (wird nach dem Laden der App gesetzt)
 let STD_WETTER = null;
 const stdEinstellungen = (fahrtage = [1, 2, 5], jahresziele = []) => ({ fahrtage, jahresziele, hinweisHeuteAn: true, hinweisHeuteAb: "18:00", rueckgaengigSekunden: 12, wetter: STD_WETTER });
 // Ab Version 15 (Release 6a): Anzeigedauer von „Rückgängig“ in den Einstellungen (12 Sekunden)
-const einstV15 = es => Object.assign({ rueckgaengigSekunden: 12 }, es);
+const einstV15 = es => einstV17(Object.assign({ rueckgaengigSekunden: 12 }, es));
 // Ab Version 16 (Release 6b): Zeiten je Vorlage, nach der Umwandlung „wie Arbeit“
-const vorlagenV16 = vs => vs.map(v => Object.assign({}, v, { zeiten: { hinfahrt: null, rueckfahrt: null } }));
+const vorlagenV16 = vs => vorlagenV17(vs.map(v => Object.assign({}, v, { zeiten: { hinfahrt: null, rueckfahrt: null } })));
+// Ab Version 17 (Release 6c): je Vorlage „zwischenziel“, je Wegpunkt eine Kennung, je Rückfahrt „unterbrechung“ (alles leer)
+const vorlagenV17 = vs => vs.map(v => Object.assign({}, v, { zwischenziel: v.zwischenziel ?? null }));
+const wetterV17 = wt => wt && wt.wegpunkte ? Object.assign({}, wt, { wegpunkte: wt.wegpunkte.map((p, i) => Object.assign({ id: "wp" + (i + 1) }, p)) }) : wt;
+const einstV17 = es => Object.assign({}, es, { wetter: wetterV17(es.wetter) });
+const eintragV17 = e => e.wetter && e.wetter.rueck ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { rueck: Object.assign({ unterbrechung: null }, e.wetter.rueck) }) }) : e;
 // Fahrzeit bis Version 6 → ab Version 7: Schalter für die übliche Abfahrt (null = aus, Uhrzeit dann der Beginn der Fahrzeit)
 const fahrzeitV7 = f => f.abfahrt === null ? Object.assign({}, f, { abfahrtAn: false, abfahrt: f.von }) : Object.assign({}, f, { abfahrtAn: true });
 // Wetter-Einstellungen bis Version 6 → ab Version 7: Fahrzeiten mit Schalter, Wetter außerhalb der Fahrten am Wohnort
@@ -100,13 +106,13 @@ const fahrtV11 = f => f && Object.assign({}, f, { beimFahren: null, luftfeuchte:
 const eintragV11 = e => eintragV12(e.wetter ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { hin: fahrtV11(e.wetter.hin), rueck: fahrtV11(e.wetter.rueck) }) }) : e);
 // Ab Version 12 (Release 5e): ohne „Wetter außerhalb der Fahrten“ (ortAusserhalb); gespeicherte Fahrten mit leerem
 // Zeitfenster und leerer Abfahrt. wetterV11/eintragV11 liefern den Stand nach allen Umwandlungen bis zur aktuellen Version.
-const ohneOrtAusserhalb = wt => { const { ortAusserhalb, ...rest } = wt; return rest; };
+const ohneOrtAusserhalb = wt => { const { ortAusserhalb, ...rest } = wt; return wetterV17(rest); };
 const fahrtV12 = f => f && Object.assign({}, f, { von: null, bis: null, abfahrt: null, geplanteAbfahrt: null });
 const eintragV12 = e => eintragV13(e.wetter ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { hin: fahrtV12(e.wetter.hin), rueck: fahrtV12(e.wetter.rueck) }) }) : e);
 // Ab Version 13 (Release 5f): gespeicherte Fahrten mit leeren Bereichen und leerem Kommentar zur Rückmeldung
 // Ab Version 13 Bereiche und Kommentar je Fahrt; ab Version 14 die Bereiche als Objekt { bereich: Urteil }
 const fahrtV13 = f => f && Object.assign({}, f, { rueckmeldungBereiche: f.rueckmeldungBereiche ?? {}, rueckmeldungKommentar: f.rueckmeldungKommentar ?? "" });
-const eintragV13 = e => e.wetter ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { hin: fahrtV13(e.wetter.hin), rueck: fahrtV13(e.wetter.rueck) }) }) : e;
+const eintragV13 = e => eintragV17(e.wetter ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { hin: fahrtV13(e.wetter.hin), rueck: fahrtV13(e.wetter.rueck) }) }) : e);
 
 // index.html im unsichtbaren Rahmen laden und auf den Start warten
 function appLaden() {
@@ -1238,7 +1244,7 @@ async function start() {
     const v3Text = await (await fetch("daten-v3.json", { cache: "no-store" })).text();
     const v3d = JSON.parse(v3Text);
     const pruefeV3 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Wartungsarten (alle Aufträge, Eigenleistung ergänzt), Protokoll und Termine (als Aufträge) und Mängel erhalten",
         [d.fahrrad, d.vorlagen, d.wartungsarten, d.auftraege, d.maengel],
         [v3d.fahrrad, vorlagenV16(v3d.vorlagen), [...v3d.wartungsarten.map(a => artV8(a, "auftrag")), EIGENLEISTUNG],
@@ -1298,7 +1304,7 @@ async function start() {
     v5.einstellungen.wetter.kleidung.rueckmeldung = false;
     v5.einstellungen.wetter.ampel.rotBoeen = 55;
     const v5rund = kopie(w.datenEinlesen(JSON.stringify(w.datenEinlesen(JSON.stringify(v5)))));
-    gleich("Alle Felder (Orte, Wegpunkte mit Teilstrecken, Fahrzeiten ohne übliche Abfahrt mit Uhrzeit, Ampel, Kleidung je Bereich mit „Hände bei Regen“, " +
+    gleichInhalt("Alle Felder (Orte, Wegpunkte mit Teilstrecken, Fahrzeiten ohne übliche Abfahrt mit Uhrzeit, Ampel, Kleidung je Bereich mit „Hände bei Regen“, " +
       "Rückmeldung aus, Hinweis ab 17:30, Wetter je Eintrag mit Empfehlung): Import → Export → Import verlustfrei; „Wetter außerhalb der Fahrten“ entfällt (seit 5e)",
       [v5rund.einstellungen, v5rund.eintraege[0].wetter], [Object.assign({}, v5.einstellungen, { wetter: ohneOrtAusserhalb(v5.einstellungen.wetter) }), eintragV11(v5.eintraege[0]).wetter]);
     gleich("Koordinaten werden beim Einlesen auf 4 Nachkommastellen gerundet (ca. 10 m, W11)",
@@ -1353,7 +1359,7 @@ async function start() {
     wirft("Teilstrecken: eine mehr als Wegpunkte", () => w.datenEinlesen(mitWetter({ wegpunkte: [BRUECKE], windTeilstrecken: [true] })), "2 Werten true oder false");
     wirft("Teilstrecken: nur true oder false", () => w.datenEinlesen(mitWetter({ wegpunkte: [BRUECKE], windTeilstrecken: [true, 1] })), "windTeilstrecken");
     gleich("Wegpunkte gerundet; fehlen die Teilstrecken, zählen alle",
-      [kopie(w.datenEinlesen(mitWetter({ wegpunkte: [{ name: " Brücke ", lat: 51.03049, lon: 10.07051 }], windTeilstrecken: undefined })).einstellungen.wetter).wegpunkte,
+      [kopie(w.datenEinlesen(mitWetter({ wegpunkte: [{ name: " Brücke ", lat: 51.03049, lon: 10.07051 }], windTeilstrecken: undefined })).einstellungen.wetter).wegpunkte.map(ohneId),
         kopie(w.datenEinlesen(mitWetter({ wegpunkte: [BRUECKE, ORTSMITTE], windTeilstrecken: undefined })).einstellungen.wetter).windTeilstrecken],
       [[{ name: "Brücke", lat: 51.0305, lon: 10.0705 }], [true, true, true]]);
     wirft("Wetter je Eintrag: Empfehlung muss ein Objekt sein",
@@ -1889,8 +1895,8 @@ async function start() {
     gleich("Reihenfolge ändern wie bisher, die Unterseite Vorlagen bleibt geöffnet", [w.eval("daten.vorlagen.map(v => v.id)"), w.eval("aktiverTab"), w.eval("einstellungenSeite")],
       [["v2", "v1"], "einstellungen", "vorlagen"]);
     w.document.querySelector('#inhalt [data-action="vorlage-bearbeiten"][data-id="v1"]').click();
-    gleich("Vorlage antippen öffnet das Formular wie bisher", w.document.querySelector("#fensterinhalt h2").textContent, "Vorlage bearbeiten");
-    w.fensterSchliessen();
+    gleich("Vorlage antippen öffnet das Formular (seit 6c eine Unterseite)", [w.document.getElementById("seitentitel").textContent, w.eval("einstellungenSeite"), w.document.getElementById("fenster").open], ["Vorlage bearbeiten", "vorlage", false]);
+    w.unterseiteZeigen("vorlagen");
     w.eval("einstellungenSeite = 'orte'; zeichnen()");
     gleich("Unterseite Orte und Strecke", [...w.document.querySelectorAll('#inhalt [data-action="ort-bearbeiten"]')].map(b => ohneTags(b.innerHTML)),
       ["Wohnort nicht festgelegt ›", "Arbeitsort nicht festgelegt ›", "Weiterer Ort nicht festgelegt ›"]);
@@ -2005,7 +2011,7 @@ async function start() {
     // Rückfragen: Antwort über frageAntwort, die Texte landen in "fragen"
     w.frage = async text => { fragen.push(ohneTags(text)); return frageAntwort; };
     // tests/offline-update-test.js hängt für den Update-Test "-neu" an die App-Version an
-    gleich("App-Version 6b, Datenversion 16 (Release 6b)", [w.eval("APP_VERSION").replace(/-neu$/, ""), w.eval("DATEN_VERSION")], ["6b", 16]);
+    gleich("App-Version 6c, Datenversion 17 (Release 6c)", [w.eval("APP_VERSION").replace(/-neu$/, ""), w.eval("DATEN_VERSION")], ["6c", 17]);
 
     // -------------------------------------------------------------
     // 35. Umwandlung Version 4 → 7
@@ -2018,7 +2024,7 @@ async function start() {
     // Erwartete Empfehlung einer Fahrt: Text, wie 4b ihn angezeigt hat (im Feld Oberkörper), und ob Regenkleidung galt
     const mitEmpfehlung = (f, text, regen) => f && Object.assign({}, f, { empfehlung: text === null ? null : OK(text), regenkleidung: regen });
     const pruefeV4 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Wartung (als Aufträge, Eigenleistung ergänzt) und Mängel erhalten",
         [d.fahrrad, d.vorlagen, d.wartungsarten, d.auftraege, d.maengel],
         [v4d.fahrrad, vorlagenV16(v4d.vorlagen), [...v4d.wartungsarten.map(a => artV8(a, "auftrag")), EIGENLEISTUNG], v4d.wartungsprotokoll.map(p => ausProtokoll(p)),
@@ -2076,7 +2082,7 @@ async function start() {
     const v5Text = await (await fetch("daten-v5.json", { cache: "no-store" })).text();
     const v5d = JSON.parse(v5Text);
     const pruefeV5 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Wartung (als Aufträge, Eigenleistung ergänzt) und Mängel erhalten",
         [d.fahrrad, d.vorlagen, d.wartungsarten, d.auftraege, d.maengel],
         [v5d.fahrrad, vorlagenV16(v5d.vorlagen), [...v5d.wartungsarten.map(a => artV8(a, "auftrag")), EIGENLEISTUNG], v5d.wartungsprotokoll.map(p => ausProtokoll(p)),
@@ -2136,7 +2142,7 @@ async function start() {
     const v6Text = await (await fetch("daten-v6.json", { cache: "no-store" })).text();
     const v6d = JSON.parse(v6Text);
     const pruefeV6 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Einträge (mit Wetter, Empfehlung und Rückmeldung), Wartung, Termine und Mängel erhalten; der Termin der Aufgabe Kette (20.11.) " +
         "kommt in einen geplanten Auftrag der Großen Inspektion (Zeitfenster Oktober–November)",
         [d.fahrrad, d.vorlagen, d.eintraege, d.wartungsarten, d.auftraege, d.maengel],
@@ -2160,7 +2166,7 @@ async function start() {
     pruefeV6(kopie(w6d.eval("daten")), "Beim Laden");
     gleich("Beim Laden: Version-6-Daten im Speicher bleiben bis zum nächsten Speichern unverändert", localStorage.getItem(TEST_SCHLUESSEL), v6Text);
     const exp6 = w6d.exportInhalt("2026-10-31T19:00:00.000Z");
-    gleich("Umgewandelte Daten: Export als Version 16, Export → Import verlustfrei", [JSON.parse(exp6).version, kopie(w6d.datenEinlesen(exp6))], [16, kopie(w6d.eval("daten"))]);
+    gleich("Umgewandelte Daten: Export als Version 17, Export → Import verlustfrei", [JSON.parse(exp6).version, kopie(w6d.datenEinlesen(exp6))], [17, kopie(w6d.eval("daten"))]);
     const fr6 = "2026-10-23"; // Freitag, Fahrtag ohne Eintrag
     const fehltAm = minuten => w6d.fehlendeFahrtage(fr6, minuten).includes(fr6);
     const ausFr6 = [fehltAm(23 * 60 + 59), w6d.fehlendeFahrtage("2026-10-24", 0).includes(fr6)];
@@ -2568,7 +2574,7 @@ async function start() {
     const ruhigeFahrt = ampelFarbe => ({ temperatur: 10, gefuehlt: 9, niederschlag: 0, regenWahrscheinlichkeit: 0, wind: 5, boeen: 15, ampel: ampelFarbe, kleidung: "stufe4",
       empfehlung: B("leichte Mütze", "", "Unterziehhandschuhe", "2 T-Shirts, warmer Pullover", "Hose", "Socken"), regenkleidung: false, rueckmeldung: null });
     gleich("Neuer Eintrag mit Arbeitsweg: Wetter aus der geladenen Vorhersage je Fahrt, Meldung „mit Wetter“",
-      [wetterBis5c(ein.wetter), toast()[0]], [{ quelle: "vorhersage", stand: new Date(ABEND).toISOString(), hin: ruhigeFahrt("gruen"), rueck: ruhigeFahrt("rot") }, "Gespeichert: 14,2 km, mit Wetter"]);
+      [wetterBis5c(ein.wetter), toast()[0]], [{ quelle: "vorhersage", stand: new Date(ABEND).toISOString(), hin: ruhigeFahrt("gruen"), rueck: Object.assign(ruhigeFahrt("rot"), { unterbrechung: null }) }, "Gespeichert: 14,2 km, mit Wetter"]);
     gleich("Ampel nur aus den Wetterwerten: die Warnung (Hinfahrt rot im Reiter) zählt nicht, das Gewitter (Rückfahrt) schon",
       [w.wetterAnsicht(ABEND).fahrten.map(f => f.bewertung.farbe), [ein.wetter.hin.ampel, ein.wetter.rueck.ampel]], [["rot", "rot"], ["gruen", "rot"]]);
     gleich("Ohne Arbeitsweg, mit 0 km und außerhalb der Vorhersage: kein Wetter",
@@ -2784,7 +2790,7 @@ async function start() {
     wetterDaten();
     w.speichern();
     w.eval("aktiverTab = 'einstellungen'; einstellungenSeite = 'orte'; zeichnen()");
-    const wpJetzt = () => kopie([w.eval("daten.einstellungen.wetter.wegpunkte"), w.eval("daten.einstellungen.wetter.windTeilstrecken")]);
+    const wpJetzt = () => kopie([w.eval("daten.einstellungen.wetter.wegpunkte").map(ohneId), w.eval("daten.einstellungen.wetter.windTeilstrecken")]);
     const streckeListe = () => [...w.document.querySelectorAll('#inhalt [data-action="ort-bearbeiten"]')].map(b => ohneTags(b.innerHTML));
     gleich("Ohne Wegpunkte: Wohnort, Arbeitsort, „+ Wegpunkt“, eine Teilstrecke zählt für den Wind", [streckeListe().slice(0, 2),
       !!w.document.querySelector('#inhalt [data-action="wegpunkt-neu"]:not([disabled])'),
@@ -2800,7 +2806,7 @@ async function start() {
     feld("o-name").value = "Ecke";
     w.ortSpeichern();
     gleich("Wegpunkt mit Koordinaten gespeichert (gerundet auf 4 Nachkommastellen); die letzte Teilstrecke wird geteilt",
-      [wpJetzt(), toast()[0], JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).einstellungen.wetter.wegpunkte], [[[ECKE], [true, true]], "Wegpunkt gespeichert", [ECKE]]);
+      [wpJetzt(), toast()[0], JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).einstellungen.wetter.wegpunkte.map(ohneId)], [[[ECKE], [true, true]], "Wegpunkt gespeichert", [ECKE]]);
     gleich("Einstellungen: Wohnort, Wegpunkt 1, Arbeitsort; zwei Teilstrecken mit Länge und Richtung", [streckeListe().slice(0, 3),
       [...w.document.querySelectorAll('#inhalt [data-change="teilstrecke-wind"]')].map(x => ohneTags(x.parentElement.innerHTML))],
       [["Wohnort Musterdorf · 51,0000 / 10,0000 ›", "Wegpunkt 1 Ecke · 51,0000 / 10,2000", "Arbeitsort Beispielstadt · 51,1000 / 10,2000 ›"],
@@ -2958,7 +2964,7 @@ async function start() {
     const GENAU_W = { name: "Musterdorf", lat: 51.0004, lon: 10.0004 }, GENAU_A = { name: "Beispielstadt", lat: 51.1236, lon: 10.2004 };
     const GENAU_WP = { name: "Ecke", lat: 51.0009, lon: 10.0004 };
     wetterDaten({ wohnort: GENAU_W, arbeitsort: GENAU_A, wegpunkte: [GENAU_WP], windTeilstrecken: [true, true] });
-    gleich("Gespeichert mit 4 Nachkommastellen", [w.eval("daten.einstellungen.wetter.wohnort"), w.eval("daten.einstellungen.wetter.wegpunkte[0]")], [GENAU_W, GENAU_WP]);
+    gleich("Gespeichert mit 4 Nachkommastellen", [w.eval("daten.einstellungen.wetter.wohnort"), ohneId(w.eval("daten.einstellungen.wetter.wegpunkte[0]"))], [GENAU_W, GENAU_WP]);
     const nur3 = urls => urls.flatMap(u => {
       const d = decodeURIComponent(u);
       return [...d.matchAll(/(?:latitude|longitude|lat|lon)=([-\d.,]+)/g)].flatMap(m => m[1].split(","))
@@ -2984,7 +2990,7 @@ async function start() {
     const einstText = ohneTags(w.document.getElementById("inhalt").innerHTML);
     gleich("Einstellungen: Koordinaten mit 4 Stellen und der Hinweis zur Rundung",
       [einstText.includes("Wohnort Musterdorf · 51,0004 / 10,0004"), einstText.includes("Wegpunkt 1 Ecke · 51,0009 / 10,0004"),
-        einstText.includes("Koordinaten (auch die der Wegpunkte) werden mit 4 Nachkommastellen gespeichert (ca. 10 m); an Open-Meteo (Vorhersage, Rückblick) und an den Deutschen Wetterdienst bzw. Bright Sky (Warnungen) gehen sie nur auf 3 Nachkommastellen gerundet (ca. 100 m).")],
+        einstText.includes("Koordinaten (auch die der Wegpunkte und Zwischenziele) werden mit 4 Nachkommastellen gespeichert (ca. 10 m); an Open-Meteo (Vorhersage, Rückblick) und an den Deutschen Wetterdienst bzw. Bright Sky (Warnungen) gehen sie nur auf 3 Nachkommastellen gerundet (ca. 100 m).")],
       [true, true, true]);
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");
 
@@ -3210,9 +3216,9 @@ async function start() {
         positionen: [pos("pos-termin-reifen-hinten", "aufgabe", "reifen-hinten", "offen")] })
     ];
     const pruefeV7 = (d, wo) => {
-      gleich(wo + ": version = 16, kein Protokoll und keine Termine mehr", [d.version, "wartungsprotokoll" in d, "termine" in d], [16, false, false]);
+      gleich(wo + ": version = 17, kein Protokoll und keine Termine mehr", [d.version, "wartungsprotokoll" in d, "termine" in d], [17, false, false]);
       gleichInhalt(wo + ": Fahrrad, Einstellungen (Wetter mit Standardwerten), Vorlagen und Einträge unverändert", [d.fahrrad, d.vorlagen, d.eintraege, d.einstellungen.jahresziele],
-        [v7d.fahrrad, vorlagenV16(v7d.vorlagen), v7d.eintraege, v7d.einstellungen.jahresziele]);
+        [v7d.fahrrad, vorlagenV16(v7d.vorlagen), v7d.eintraege.map(eintragV17), v7d.einstellungen.jahresziele]);
       gleich(wo + ": Einordnung: Zeitfenster, einmalig, „Inspektion“ oder „Reparatur“ im Namen → Auftrag, sonst Aufgabe (ohne Bauteil, Standard „nächste Inspektion“); Eigenleistung ergänzt",
         d.wartungsarten.map(a => [a.id, a.typ, a.bauteil, a.zuordnung]), [["erstinspektion", "auftrag", null, null], ["kleine-inspektion", "auftrag", null, null],
           ["grosse-inspektion", "auftrag", null, null], ["reparatur", "auftrag", null, null], ["bremse", "aufgabe", null, "naechste-inspektion"],
@@ -3263,10 +3269,10 @@ async function start() {
     wV7.document.getElementById("a-bauteil").value = "Bremse vorn";
     wV7.document.getElementById("a-zuordnung").value = "grosse-inspektion";
     wV7.artSpeichern("bremse");
-    gleich("Gespeichert: zurück im Prüfbildschirm, Bauteil und Zuordnung geändert; Daten jetzt als Version 16 gespeichert",
+    gleich("Gespeichert: zurück im Prüfbildschirm, Bauteil und Zuordnung geändert; Daten jetzt als Version 17 gespeichert",
       [wV7.document.querySelector("#fensterinhalt h2").textContent, wV7.eval("daten.wartungsarten.find(a => a.id === 'bremse')").bauteil,
         wV7.eval("daten.wartungsarten.find(a => a.id === 'bremse')").zuordnung, JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).version],
-      ["Bitte Wartungsarten prüfen", "Bremse vorn", "grosse-inspektion", 16]);
+      ["Bitte Wartungsarten prüfen", "Bremse vorn", "grosse-inspektion", 17]);
     wV7.document.querySelector('#fensterinhalt [data-action="fenster-zu"]').click();
     gleich("„Später“: Fenster zu, Hinweis bleibt", [wV7.eval("fenster.open"), inhalt7().textContent.includes("Bitte Wartungsarten prüfen")], [false, true]);
     inhalt7().querySelector('[data-action="pruefung-oeffnen"]').click();
@@ -3281,7 +3287,7 @@ async function start() {
     gleich("„Sicherung prüfen“ mit einer Version-7-Datei merkt nichts vor und ändert nichts", localStorage.getItem(PRUEF), null);
     wV7b.frage = async () => true;
     await wV7b.importDateiGewaehlt(new wV7b.File([v7Text], "alt.json", { type: "application/json" }));
-    gleich("Import einer Version-7-Datei: umgewandelt, gespeichert, Hinweis vorgemerkt", [JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).version, localStorage.getItem(PRUEF)], [16, "ja"]);
+    gleich("Import einer Version-7-Datei: umgewandelt, gespeichert, Hinweis vorgemerkt", [JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).version, localStorage.getItem(PRUEF)], [17, "ja"]);
     wV7b.frameElement.remove();
     localStorage.removeItem(PRUEF);
 
@@ -3829,7 +3835,7 @@ async function start() {
     const nach56 = w.exportInhalt();
     const wieder56 = w.eval("datenEinlesen(" + JSON.stringify(nach56) + ")");
     gleichInhalt("Export → Import: Daten mit den neuen Positionen unverändert (Datenversion 11)",
-      [kopie(wieder56), JSON.parse(nach56).version], [kopie(w.eval("daten")), 16]);
+      [kopie(wieder56), JSON.parse(nach56).version], [kopie(w.eval("daten")), 17]);
     gleich("„Sicherung prüfen“: frische Sicherung identisch", w.sicherungAuswerten(nach56, w.eval("daten"), H5).status, "identisch");
     const alt56 = w.sicherungAuswerten(sich56, w.eval("daten"), H5);
     gleich("„Sicherung prüfen“: Sicherung von vorher weicht ab (Auftrag geändert, Mangel geändert)", [alt56.status, alt56.titel, alt56.details],
@@ -3921,7 +3927,7 @@ async function start() {
     gleich("Alle Dateien vorhanden; jede JS-Datei mit Kopfzeile, \"use strict\" und gültigem JavaScript", dateiFehler, []);
     // Je Datei eine Funktion, die nur dort steht: alle Dateien sind geladen
     const jeDatei = { "grundlagen": "heute", "daten": "datenEinlesen", "berechnungen": "kmStandAm", "statistik": "bildStatistik", "wartung": "werkstattLage", "kalender": "kalenderDatei",
-      "wetter": "wetterAnsicht", "fahrtag": "naechsterFahrtag", "tagesplan": "fahrtZeitenAm", "abwesenheit": "abwesenheitAm", "gefuehlt": "fahrtGefuehlt", "orte": "ortAusText", "oberflaeche": "zeichnen", "uebersicht": "bildUebersicht", "wetter-ansicht": "bildWetter", "wartung-ansicht": "bildWartung",
+      "wetter": "wetterAnsicht", "fahrtag": "naechsterFahrtag", "tagesplan": "fahrtZeitenAm", "unterbrechung": "teilRoute", "abwesenheit": "abwesenheitAm", "gefuehlt": "fahrtGefuehlt", "orte": "ortAusText", "oberflaeche": "zeichnen", "uebersicht": "bildUebersicht", "wetter-ansicht": "bildWetter", "wartung-ansicht": "bildWartung",
       "einstellungen": "bildEinstellungen", "sicherung": "exportInhalt", "bedienung": "AKTIONEN", "start": "serviceWorkerStarten" };
     gleich("Jede JS-Datei ist in der App geladen (je eine Funktion bzw. Tabelle daraus vorhanden)",
       swDateien.filter(d => d.startsWith("js/")).map(d => d.slice(3, -3)).filter(n => !jeDatei[n] || !["function", "object"].includes(w.eval("typeof " + jeDatei[n]))), []);
@@ -3936,12 +3942,12 @@ async function start() {
     const v8Text = await (await fetch("daten-v8.json", { cache: "no-store" })).text();
     const v8d = JSON.parse(v8Text);
     const pruefeV8 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Aufträge vollständig erhalten, jeweils mit terminZeit = null (ganztägig), ohne Vorlauf und Kalenderstand", d.auftraege,
         v8d.auftraege.map(a => Object.assign({}, a, { terminZeit: null, vorlauf: null, imKalender: null })));
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Einträge, Wartungsarten, Mängel, Fahrtage und Jahresziele unverändert",
         [d.fahrrad, d.vorlagen, d.eintraege, d.wartungsarten, d.maengel, d.einstellungen.fahrtage, d.einstellungen.jahresziele],
-        [v8d.fahrrad, vorlagenV16(v8d.vorlagen), v8d.eintraege, v8d.wartungsarten, v8d.maengel, v8d.einstellungen.fahrtage, v8d.einstellungen.jahresziele]);
+        [v8d.fahrrad, vorlagenV16(v8d.vorlagen), v8d.eintraege.map(eintragV17), v8d.wartungsarten, v8d.maengel, v8d.einstellungen.fahrtage, v8d.einstellungen.jahresziele]);
     };
     pruefeV8(kopie(w.datenEinlesen(v8Text)), "Beim Import");
     localStorage.removeItem("radkm-test-wartungsarten-pruefen");
@@ -3958,7 +3964,7 @@ async function start() {
     let erg8 = wV8.sicherungAuswerten(v8Text, wV8.eval("daten"), "2026-11-01");
     gleich("„Sicherung prüfen“ mit der Version-8-Datei: identisch, Kurzinfo passt", [erg8.status, erg8.kurzinfoPasst], ["identisch", true]);
     const exp8 = wV8.exportInhalt();
-    gleich("Export als Version 16, Export → Import verlustfrei", [JSON.parse(exp8).version, kopie(wV8.datenEinlesen(exp8))], [16, kopie(wV8.eval("daten"))]);
+    gleich("Export als Version 17, Export → Import verlustfrei", [JSON.parse(exp8).version, kopie(wV8.datenEinlesen(exp8))], [17, kopie(wV8.eval("daten"))]);
     // Prüfung von terminZeit
     const basis9 = JSON.parse(exp8);
     const mitZeit = (id, aend) => JSON.stringify(Object.assign({}, basis9, { auftraege: basis9.auftraege.map(a => a.id === id ? Object.assign({}, a, aend) : a) }));
@@ -3982,8 +3988,8 @@ async function start() {
     gleich("Gespeichert: Termin unverändert, terminZeit 09:30, Werkstatt und Notiz unverändert",
       [auftrag8("a-klein").termin, auftrag8("a-klein").terminZeit, auftrag8("a-klein").werkstatt, auftrag8("a-klein").notiz],
       ["2026-11-20", "09:30", "Rad & Co, Süd; Filiale", "Schlüssel abgeben\nRückruf erbeten"]);
-    gleich("… und im Speicher als Version 16", [JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).version,
-      JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).auftraege.find(a => a.id === "a-klein").terminZeit], [16, "09:30"]);
+    gleich("… und im Speicher als Version 17", [JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).version,
+      JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).auftraege.find(a => a.id === "a-klein").terminZeit], [17, "09:30"]);
     wV8.eval("aktiverTab = 'wartung'; zeichnen()");
     wahr("Reiter Wartung: „Termin am 20.11.2026 um 09:30 Uhr bei Rad & Co, Süd; Filiale (in 19 Tagen)“",
       wV8.document.getElementById("inhalt").textContent.includes("Termin am 20.11.2026 um 09:30 Uhr bei Rad & Co, Süd; Filiale (in 19 Tagen)"));
@@ -4250,12 +4256,12 @@ async function start() {
     const v9Text = await (await fetch("daten-v9.json", { cache: "no-store" })).text();
     const v9d = JSON.parse(v9Text);
     const pruefeV9 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Aufträge vollständig erhalten (auch die Uhrzeit 09:30), jeweils mit vorlauf = null und imKalender = null", d.auftraege,
         v9d.auftraege.map(a => Object.assign({}, a, { vorlauf: null, imKalender: null })));
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Einträge, Wartungsarten, Mängel, Fahrtage und Jahresziele unverändert",
         [d.fahrrad, d.vorlagen, d.eintraege, d.wartungsarten, d.maengel, d.einstellungen.fahrtage, d.einstellungen.jahresziele],
-        [v9d.fahrrad, vorlagenV16(v9d.vorlagen), v9d.eintraege, v9d.wartungsarten, v9d.maengel, v9d.einstellungen.fahrtage, v9d.einstellungen.jahresziele]);
+        [v9d.fahrrad, vorlagenV16(v9d.vorlagen), v9d.eintraege.map(eintragV17), v9d.wartungsarten, v9d.maengel, v9d.einstellungen.fahrtage, v9d.einstellungen.jahresziele]);
     };
     pruefeV9(kopie(w.datenEinlesen(v9Text)), "Beim Import");
     localStorage.setItem(TEST_SCHLUESSEL, v9Text);
@@ -4267,7 +4273,7 @@ async function start() {
     const erg9 = wV9.sicherungAuswerten(v9Text, wV9.eval("daten"), "2026-11-05");
     gleich("„Sicherung prüfen“ mit der Version-9-Datei: identisch, Kurzinfo passt", [erg9.status, erg9.kurzinfoPasst], ["identisch", true]);
     const exp9 = wV9.exportInhalt();
-    gleich("Export als Version 16, Export → Import verlustfrei", [JSON.parse(exp9).version, kopie(wV9.datenEinlesen(exp9))], [16, kopie(wV9.eval("daten"))]);
+    gleich("Export als Version 17, Export → Import verlustfrei", [JSON.parse(exp9).version, kopie(wV9.datenEinlesen(exp9))], [17, kopie(wV9.eval("daten"))]);
     const basis10 = JSON.parse(exp9);
     const mit10 = (id, aend) => JSON.stringify(Object.assign({}, basis10, { auftraege: basis10.auftraege.map(a => a.id === id ? Object.assign({}, a, aend) : a) }));
     const auftrag10 = (text, id) => wV9.datenEinlesen(text).auftraege.find(a => a.id === id);
@@ -4752,7 +4758,7 @@ async function start() {
     const v10Text = await (await fetch("daten-v10.json", { cache: "no-store" })).text();
     const v10d = JSON.parse(v10Text);
     const pruefeV10 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Wartungsarten, Aufträge (mit Vorlauf und Kalenderstand), Mängel, Fahrtage, Jahresziele und Hinweis unverändert",
         [d.fahrrad, d.vorlagen, d.wartungsarten, d.auftraege, d.maengel, d.einstellungen.fahrtage, d.einstellungen.jahresziele, d.einstellungen.hinweisHeuteAn, d.einstellungen.hinweisHeuteAb],
         [v10d.fahrrad, vorlagenV16(v10d.vorlagen), v10d.wartungsarten, v10d.auftraege, v10d.maengel, v10d.einstellungen.fahrtage, v10d.einstellungen.jahresziele, true, "18:00"]);
@@ -4776,7 +4782,7 @@ async function start() {
     const erg10 = wV10.sicherungAuswerten(v10Text, wV10.eval("daten"), "2026-11-06");
     gleich("„Sicherung prüfen“ mit der Version-10-Datei: identisch, Kurzinfo passt", [erg10.status, erg10.kurzinfoPasst], ["identisch", true]);
     const exp10 = wV10.exportInhalt();
-    gleich("Export als Version 16, Export → Import verlustfrei", [JSON.parse(exp10).version, kopie(wV10.datenEinlesen(exp10))], [16, kopie(wV10.eval("daten"))]);
+    gleich("Export als Version 17, Export → Import verlustfrei", [JSON.parse(exp10).version, kopie(wV10.datenEinlesen(exp10))], [17, kopie(wV10.eval("daten"))]);
     const basis11 = JSON.parse(exp10);
     const mitWetter11 = aend => JSON.stringify(Object.assign({}, basis11, { einstellungen: Object.assign({}, basis11.einstellungen,
       { wetter: Object.assign({}, basis11.einstellungen.wetter, aend) }) }));
@@ -4851,7 +4857,7 @@ async function start() {
     const v11Text = await (await fetch("daten-v11.json", { cache: "no-store" })).text();
     const v11d = JSON.parse(v11Text);
     const pruefeV11 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Wartungsarten, Aufträge, Mängel, Fahrtage, Jahresziele und Hinweis unverändert",
         [d.fahrrad, d.vorlagen, d.wartungsarten, d.auftraege, d.maengel, d.einstellungen.fahrtage, d.einstellungen.jahresziele, d.einstellungen.hinweisHeuteAn, d.einstellungen.hinweisHeuteAb],
         [v11d.fahrrad, vorlagenV16(v11d.vorlagen), v11d.wartungsarten, v11d.auftraege, v11d.maengel, v11d.einstellungen.fahrtage, v11d.einstellungen.jahresziele, true, "17:00"]);
@@ -4873,8 +4879,8 @@ async function start() {
     const erg11 = wV11.sicherungAuswerten(v11Text, wV11.eval("daten"), "2026-11-20");
     gleich("„Sicherung prüfen“ mit der Version-11-Datei: identisch, Kurzinfo passt", [erg11.status, erg11.kurzinfoPasst], ["identisch", true]);
     const exp11 = wV11.exportInhalt();
-    gleich("Export als Version 16 ohne „ortAusserhalb“, Export → Import verlustfrei",
-      [JSON.parse(exp11).version, exp11.includes("ortAusserhalb"), kopie(wV11.datenEinlesen(exp11))], [16, false, kopie(wV11.eval("daten"))]);
+    gleich("Export als Version 17 ohne „ortAusserhalb“, Export → Import verlustfrei",
+      [JSON.parse(exp11).version, exp11.includes("ortAusserhalb"), kopie(wV11.datenEinlesen(exp11))], [17, false, kopie(wV11.eval("daten"))]);
     // Alte Dateien mit jedem Wert für ortAusserhalb (auch einem, den 5d abgelehnt hätte) lassen sich importieren
     gleich("Import einer Version-11-Datei mit „ortAusserhalb“ „wohnort“, „standort“ oder einem unbekannten Wert: das Feld entfällt",
       ["wohnort", "standort", "irgendwo"].map(o => "ortAusserhalb" in kopie(wV11.datenEinlesen(JSON.stringify(Object.assign({}, v11d, { einstellungen: Object.assign({}, v11d.einstellungen,
@@ -4905,8 +4911,8 @@ async function start() {
       const fahrten = d.eintraege.filter(e => e.wetter).flatMap(e => [e.wetter.hin, e.wetter.rueck]).filter(Boolean);
       kette.push(datei + ": " + [d.version, "ortAusserhalb" in d.einstellungen.wetter, fahrten.every(f => f.von === null && f.bis === null && f.abfahrt === null && f.geplanteAbfahrt === null)].join("/"));
     }
-    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v10): Version 16, kein „ortAusserhalb“, Zeitfenster und Abfahrt je Fahrt leer",
-      kette, ketteDateien.map(d => d + ": 16/false/true"));
+    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v10): Version 17, kein „ortAusserhalb“, Zeitfenster und Abfahrt je Fahrt leer",
+      kette, ketteDateien.map(d => d + ": 17/false/true"));
     gleich("Prüfung und Umwandlung verändern die gespeicherten Daten nicht", localStorage.getItem(TEST_SCHLUESSEL), v11Text);
     wV11.frameElement.remove();
 
@@ -4917,7 +4923,7 @@ async function start() {
     const v12Text = await (await fetch("daten-v12.json", { cache: "no-store" })).text();
     const v12d = JSON.parse(v12Text);
     const pruefeV12 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Wartungsarten, Aufträge, Mängel und alle Einstellungen (mit Wetter und Kleidung) unverändert",
         [d.fahrrad, d.vorlagen, d.wartungsarten, d.auftraege, d.maengel, d.einstellungen],
         [v12d.fahrrad, vorlagenV16(v12d.vorlagen), v12d.wartungsarten, v12d.auftraege, v12d.maengel, einstV15(v12d.einstellungen)]);
@@ -4937,8 +4943,8 @@ async function start() {
     const erg12 = wV12.sicherungAuswerten(v12Text, wV12.eval("daten"), "2026-11-22");
     gleich("„Sicherung prüfen“ mit der Version-12-Datei: identisch, Kurzinfo passt", [erg12.status, erg12.kurzinfoPasst], ["identisch", true]);
     const exp12 = wV12.exportInhalt();
-    gleich("Export als Version 16 mit den neuen Feldern, Export → Import verlustfrei",
-      [JSON.parse(exp12).version, JSON.parse(exp12).eintraege[0].wetter.hin.rueckmeldungKommentar, kopie(wV12.datenEinlesen(exp12))], [16, "", kopie(wV12.eval("daten"))]);
+    gleich("Export als Version 17 mit den neuen Feldern, Export → Import verlustfrei",
+      [JSON.parse(exp12).version, JSON.parse(exp12).eintraege[0].wetter.hin.rueckmeldungKommentar, kopie(wV12.datenEinlesen(exp12))], [17, "", kopie(wV12.eval("daten"))]);
     // Dateien von 5f (Version 13, Bereiche als Liste); ab 5g beim Import umgewandelt (Objekt je Bereich)
     const basis13 = Object.assign(JSON.parse(exp12), { version: 13 });
     const mitHin13 = aend => JSON.stringify(Object.assign({}, basis13, { eintraege: basis13.eintraege.map(e => e.id === "e-tag1"
@@ -4973,8 +4979,8 @@ async function start() {
       const fahrten = d.eintraege.filter(e => e.wetter).flatMap(e => [e.wetter.hin, e.wetter.rueck]).filter(Boolean);
       kette13.push(datei + ": " + [d.version, fahrten.every(f => JSON.stringify(f.rueckmeldungBereiche) === "{}" && f.rueckmeldungKommentar === "")].join("/"));
     }
-    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v12): Version 16, Bereiche und Kommentar je Fahrt leer",
-      kette13, ketteDateien13.map(d => d + ": 16/true"));
+    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v12): Version 17, Bereiche und Kommentar je Fahrt leer",
+      kette13, ketteDateien13.map(d => d + ": 17/true"));
     gleich("Prüfung und Umwandlung verändern die gespeicherten Daten nicht", localStorage.getItem(TEST_SCHLUESSEL), v12Text);
     wV12.frameElement.remove();
 
@@ -4986,9 +4992,9 @@ async function start() {
     const v13d = JSON.parse(v13Text);
     // Erwartet: je Fahrt die Liste der Bereiche als Objekt mit dem bisherigen Urteil
     const fahrtV14 = f => f && Object.assign({}, f, { rueckmeldungBereiche: Object.fromEntries(f.rueckmeldungBereiche.map(b => [b, f.rueckmeldung])) });
-    const eintragV14 = e => e.wetter ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { hin: fahrtV14(e.wetter.hin), rueck: fahrtV14(e.wetter.rueck) }) }) : e;
+    const eintragV14 = e => eintragV17(e.wetter ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { hin: fahrtV14(e.wetter.hin), rueck: fahrtV14(e.wetter.rueck) }) }) : e);
     const pruefeV13 = (d, wo) => {
-      gleich(wo + ": version = 16", d.version, 16);
+      gleich(wo + ": version = 17", d.version, 17);
       gleichInhalt(wo + ": Fahrrad, Vorlagen, Wartungsarten, Aufträge, Mängel und alle Einstellungen unverändert",
         [d.fahrrad, d.vorlagen, d.wartungsarten, d.auftraege, d.maengel, d.einstellungen],
         [v13d.fahrrad, vorlagenV16(v13d.vorlagen), v13d.wartungsarten, v13d.auftraege, v13d.maengel, einstV15(v13d.einstellungen)]);
@@ -5009,8 +5015,8 @@ async function start() {
     const erg13 = wV13.sicherungAuswerten(v13Text, wV13.eval("daten"), "2026-11-24");
     gleich("„Sicherung prüfen“ mit der Version-13-Datei: identisch, Kurzinfo passt", [erg13.status, erg13.kurzinfoPasst], ["identisch", true]);
     const exp13 = wV13.exportInhalt();
-    gleich("Export als Version 16 (mit „abwesenheiten“), Export → Import verlustfrei",
-      [JSON.parse(exp13).version, JSON.parse(exp13).abwesenheiten, kopie(wV13.datenEinlesen(exp13))], [16, [], kopie(wV13.eval("daten"))]);
+    gleich("Export als Version 17 (mit „abwesenheiten“), Export → Import verlustfrei",
+      [JSON.parse(exp13).version, JSON.parse(exp13).abwesenheiten, kopie(wV13.datenEinlesen(exp13))], [17, [], kopie(wV13.eval("daten"))]);
     gleich("Umgewandelte Daten: Auswertung zählt die Urteile wie vorher",
       [wV13.auswertungText(wV13.rueckmeldungenAuswerten()["s-eigen"]), wV13.auswertungText(wV13.rueckmeldungenAuswerten().stufe2)],
       ["1× zu kalt, 1× passte, 1× zu warm", "1× zu warm (bei Regen: 1× zu warm)"]);
@@ -5041,8 +5047,8 @@ async function start() {
       const fahrten = d.eintraege.filter(e => e.wetter).flatMap(e => [e.wetter.hin, e.wetter.rueck]).filter(Boolean);
       kette14.push(datei + ": " + [d.version, JSON.stringify(d.abwesenheiten), fahrten.every(f => f.rueckmeldungBereiche && !Array.isArray(f.rueckmeldungBereiche) && typeof f.rueckmeldungBereiche === "object")].join("/"));
     }
-    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v13): Version 16, keine Abwesenheiten, Bereiche je Fahrt als Objekt",
-      kette14, ketteDateien14.map(d => d + ": 16/[]/true"));
+    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v13): Version 17, keine Abwesenheiten, Bereiche je Fahrt als Objekt",
+      kette14, ketteDateien14.map(d => d + ": 17/[]/true"));
     gleich("Prüfung und Umwandlung verändern die gespeicherten Daten nicht", localStorage.getItem(TEST_SCHLUESSEL), v13Text);
     wV13.frameElement.remove();
 
@@ -5055,9 +5061,9 @@ async function start() {
     const pruefeV14 = (d, wo) => {
       const { version, kurzinfo, einstellungen, ...rest14 } = v14d;
       const { version: v, einstellungen: es, zusatzFahrtage, tagesplaene, ...rest } = d;
-      gleich(wo + ": version = 16, keine zusätzlichen Fahrtage, „Rückgängig“ 12 Sekunden", [v, zusatzFahrtage, es.rueckgaengigSekunden], [16, [], 12]);
-      gleichInhalt(wo + ": alles andere unverändert (Fahrrad, Vorlagen, Einträge mit Wetter, Abwesenheiten, Wartungsarten, Aufträge, Mängel)", rest, Object.assign({}, rest14, { vorlagen: vorlagenV16(rest14.vorlagen) }));
-      gleichInhalt(wo + ": Einstellungen sonst unverändert", es, Object.assign({}, einstellungen, { rueckgaengigSekunden: 12 }));
+      gleich(wo + ": version = 17, keine zusätzlichen Fahrtage, „Rückgängig“ 12 Sekunden", [v, zusatzFahrtage, es.rueckgaengigSekunden], [17, [], 12]);
+      gleichInhalt(wo + ": alles andere unverändert (Fahrrad, Vorlagen, Einträge mit Wetter, Abwesenheiten, Wartungsarten, Aufträge, Mängel)", rest, Object.assign({}, rest14, { vorlagen: vorlagenV16(rest14.vorlagen), eintraege: rest14.eintraege.map(eintragV17) }));
+      gleichInhalt(wo + ": Einstellungen sonst unverändert", es, einstV15(einstellungen));
     };
     pruefeV14(kopie(w.datenEinlesen(v14Text)), "Beim Import");
     localStorage.setItem(TEST_SCHLUESSEL, v14Text);
@@ -5071,9 +5077,9 @@ async function start() {
     // Export und Import mit belegten Feldern
     wV14.eval('daten.zusatzFahrtage = ["2026-11-18", "2026-12-23"]; daten.einstellungen.rueckgaengigSekunden = 20');
     const exp14 = wV14.exportInhalt(), basis15 = JSON.parse(exp14);
-    gleich("Export als Version 16 mit „zusatzFahrtage“ und „rueckgaengigSekunden“, Export → Import ergibt dieselben Daten",
+    gleich("Export als Version 17 mit „zusatzFahrtage“ und „rueckgaengigSekunden“, Export → Import ergibt dieselben Daten",
       [basis15.version, basis15.zusatzFahrtage, basis15.einstellungen.rueckgaengigSekunden, kopie(wV14.datenEinlesen(exp14))],
-      [16, ["2026-11-18", "2026-12-23"], 20, kopie(wV14.eval("daten"))]);
+      [17, ["2026-11-18", "2026-12-23"], 20, kopie(wV14.eval("daten"))]);
     // Prüfung beim Import
     const mitZusatz = z => JSON.stringify(Object.assign({}, basis15, { zusatzFahrtage: z }));
     const mitSek = s => JSON.stringify(Object.assign({}, basis15, { einstellungen: Object.assign({}, basis15.einstellungen, { rueckgaengigSekunden: s }) }));
@@ -5110,8 +5116,8 @@ async function start() {
       const d = kopie(wV14.datenEinlesen(await (await fetch(datei, { cache: "no-store" })).text()));
       kette15.push(datei + ": " + [d.version, JSON.stringify(d.zusatzFahrtage), d.einstellungen.rueckgaengigSekunden].join("/"));
     }
-    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v14): Version 16, keine zusätzlichen Fahrtage, 12 Sekunden",
-      kette15, ketteDateien14.concat(["daten-v14.json"]).map(d => d + ": 16/[]/12"));
+    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v14): Version 17, keine zusätzlichen Fahrtage, 12 Sekunden",
+      kette15, ketteDateien14.concat(["daten-v14.json"]).map(d => d + ": 17/[]/12"));
     gleich("Prüfung und Umwandlung verändern die gespeicherten Daten nicht", localStorage.getItem(TEST_SCHLUESSEL), v14Text);
     wV14.frameElement.remove();
 
@@ -5124,8 +5130,8 @@ async function start() {
     const pruefeV15 = (d, wo) => {
       const { version, kurzinfo, vorlagen, ...rest15 } = v15d;
       const { version: v, vorlagen: vs, tagesplaene, ...rest } = d;
-      gleich(wo + ": version = 16, alle Vorlagen „wie Arbeit“, keine Tagespläne", [v, vs, tagesplaene], [16, vorlagenV16(vorlagen), []]);
-      gleichInhalt(wo + ": alles andere unverändert (Fahrrad, Einstellungen, Einträge mit Wetter, Abwesenheiten, zusätzliche Fahrtage, Wartungsarten, Aufträge, Mängel)", rest, rest15);
+      gleich(wo + ": version = 17, alle Vorlagen „wie Arbeit“, keine Tagespläne", [v, vs, tagesplaene], [17, vorlagenV16(vorlagen), []]);
+      gleichInhalt(wo + ": alles andere unverändert (Fahrrad, Einstellungen, Einträge mit Wetter, Abwesenheiten, zusätzliche Fahrtage, Wartungsarten, Aufträge, Mängel)", rest, Object.assign({}, rest15, { einstellungen: einstV17(rest15.einstellungen), eintraege: rest15.eintraege.map(eintragV17) }));
     };
     pruefeV15(kopie(w.datenEinlesen(v15Text)), "Beim Import");
     localStorage.setItem(TEST_SCHLUESSEL, v15Text);
@@ -5137,16 +5143,16 @@ async function start() {
     const erg15 = wV15.sicherungAuswerten(v15Text, wV15.eval("daten"), "2026-11-24");
     gleich("„Sicherung prüfen“ mit der Version-15-Datei: identisch, Kurzinfo passt", [erg15.status, erg15.kurzinfoPasst], ["identisch", true]);
     // Export und Import mit belegten Feldern (Reihenfolge der Pläne in der Datei beliebig)
-    const TEIL = (abfahrt, dauer) => [{ abfahrt, dauer }], KEINE = { hinfahrt: null, rueckfahrt: null };
+    const TEIL = (abfahrt, dauer) => [{ abfahrt, dauer }], KEINE = { hinfahrt: null, rueckfahrt: null }, NICHTS = { hinfahrt: null, rueckfahrt: null, rueckfahrt2: null };
     const PLAENE16 = [
-      { datum: "2026-11-20", art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "16:15" } },
-      { datum: "2026-11-24", art: "vorlage", vorlageId: "v-termin", zeiten: null, verschoben: KEINE },
-      { datum: "2026-11-27", art: "andere", vorlageId: null, zeiten: { hinfahrt: TEIL("07:00", 45), rueckfahrt: TEIL("15:00", 50) }, verschoben: KEINE }];
+      { datum: "2026-11-20", art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "16:15", rueckfahrt2: null } },
+      { datum: "2026-11-24", art: "vorlage", vorlageId: "v-termin", zeiten: null, verschoben: NICHTS },
+      { datum: "2026-11-27", art: "andere", vorlageId: null, zeiten: { hinfahrt: TEIL("07:00", 45), rueckfahrt: TEIL("15:00", 50) }, verschoben: NICHTS }];
     wV15.eval("daten.vorlagen[1].zeiten.rueckfahrt = [{ abfahrt: '17:30', dauer: 60 }]; daten.tagesplaene = " + JSON.stringify(PLAENE16));
     const exp15 = wV15.exportInhalt(), basis16 = JSON.parse(exp15);
-    gleich("Export als Version 16 mit „zeiten“ und „tagesplaene“, Export → Import ergibt dieselben Daten",
+    gleich("Export als Version 17 mit „zeiten“ und „tagesplaene“, Export → Import ergibt dieselben Daten",
       [basis16.version, basis16.vorlagen[1].zeiten, basis16.tagesplaene, kopie(wV15.datenEinlesen(exp15))],
-      [16, { hinfahrt: null, rueckfahrt: TEIL("17:30", 60) }, PLAENE16, kopie(wV15.eval("daten"))]);
+      [17, { hinfahrt: null, rueckfahrt: TEIL("17:30", 60) }, PLAENE16, kopie(wV15.eval("daten"))]);
     const mitPlaenen = p => JSON.stringify(Object.assign({}, basis16, { tagesplaene: p }));
     const mitZeiten = (zeiten, arbeitsweg = true) => JSON.stringify(Object.assign({}, basis16, { vorlagen: [basis16.vorlagen[0], Object.assign({}, basis16.vorlagen[1], { zeiten, arbeitsweg })] }));
     gleich("Import: Tagespläne werden nach Datum sortiert; ohne Liste keine; Vorlage ohne „zeiten“ ist „wie Arbeit“; ohne Merkmal Arbeitsweg keine Zeiten",
@@ -5160,10 +5166,10 @@ async function start() {
       ["„Andere“ ohne Zeiten", P16({ zeiten: null }), "braucht zeiten für Hin- und Rückfahrt"], ["„Andere“ nur mit Hinfahrt", Z16({ rueckfahrt: null }), "braucht zeiten für Hin- und Rückfahrt"],
       ["Abfahrt keine Uhrzeit", Z16({ hinfahrt: TEIL("7 Uhr", 45) }), "Tagesplan für den 27.11.2026, Hinfahrt: abfahrt muss eine Uhrzeit"], ["Dauer 4", Z16({ hinfahrt: TEIL("07:00", 4) }), "ganze Zahl von 5 bis 240"],
       ["Dauer 241", Z16({ hinfahrt: TEIL("07:00", 241) }), "ganze Zahl von 5 bis 240"], ["Dauer als Text", Z16({ hinfahrt: TEIL("07:00", "45") }), "ganze Zahl von 5 bis 240"],
-      ["Ende um Mitternacht", Z16({ rueckfahrt: TEIL("23:00", 60) }), "Rückfahrt: Die Fahrt muss vor Mitternacht enden"], ["zwei Teile (erst ab 6c)", Z16({ rueckfahrt: TEIL("15:00", 20).concat(TEIL("16:00", 20)) }), "genau einem Teil"],
+      ["Ende um Mitternacht", Z16({ rueckfahrt: TEIL("23:00", 60) }), "Rückfahrt: Die Fahrt muss vor Mitternacht enden"], ["Hinfahrt mit zwei Teilen", Z16({ hinfahrt: TEIL("07:00", 20).concat(TEIL("08:00", 20)) }), "genau einem Teil"],
       ["verschobene Abfahrt keine Uhrzeit", P16({ verschoben: { hinfahrt: "25:00", rueckfahrt: null } }), "verschoben muss ein Objekt"], ["verschoben als Text", P16({ verschoben: "16:15" }), "verschoben muss ein Objekt"]
     ].forEach(([text, p, teil]) => wirft("Tagesplan: " + text + " wird abgelehnt", () => wV15.datenEinlesen(mitPlaenen(p)), teil));
-    [["Text", "17:30", "zeiten muss ein Objekt"], ["ohne Liste", { hinfahrt: null, rueckfahrt: { abfahrt: "17:30", dauer: 60 } }, "Liste mit genau einem Teil"], ["leere Liste", { hinfahrt: [], rueckfahrt: null }, "Liste mit genau einem Teil"],
+    [["Text", "17:30", "zeiten muss ein Objekt"], ["ohne Liste", { hinfahrt: null, rueckfahrt: { abfahrt: "17:30", dauer: 60 } }, "Liste mit einem oder zwei Teilen"], ["leere Liste", { hinfahrt: [], rueckfahrt: null }, "Liste mit genau einem Teil"],
       ["ungültige Abfahrt", { hinfahrt: null, rueckfahrt: TEIL("24:00", 60) }, "Vorlage Nr. 2 („Arbeit + Termin“), Rückfahrt: abfahrt"], ["Dauer 0", { hinfahrt: null, rueckfahrt: TEIL("17:30", 0) }, "ganze Zahl von 5 bis 240"],
       ["Ende nach Mitternacht", { hinfahrt: null, rueckfahrt: TEIL("23:30", 45) }, "vor Mitternacht enden"]
     ].forEach(([text, z, teil]) => wirft("Zeiten einer Vorlage: " + text + " wird abgelehnt", () => wV15.datenEinlesen(mitZeiten(z)), teil));
@@ -5175,7 +5181,7 @@ async function start() {
     const vgl16 = p => { const e = wV15.sicherungAuswerten(mitPlaenen(p), wV15.eval("daten"), "2026-11-24"); return [e.status, e.titel, e.details]; };
     gleich("Vergleich: 1 bzw. 2 Tagespläne neuer als die Sicherung → „älter“, mit Datum", [vgl16(PLAENE16.slice(0, 2)), vgl16([PLAENE16[1]])],
       [["aelter", "Sicherung ist älter: 1 Tagesplan fehlt (27.11.)", []], ["aelter", "Sicherung ist älter: 2 Tagespläne fehlen (20.11., 27.11.)", []]]);
-    const geaendert16 = vgl16([PLAENE16[0], Object.assign({}, PLAENE16[1], { verschoben: { hinfahrt: null, rueckfahrt: "17:45" } }), PLAENE16[2]]);
+    const geaendert16 = vgl16([PLAENE16[0], Object.assign({}, PLAENE16[1], { verschoben: { hinfahrt: null, rueckfahrt: "17:45", rueckfahrt2: null } }), PLAENE16[2]]);
     gleich("Vergleich: geänderter Plan bzw. geänderte Zeiten einer Vorlage → „weicht ab“; gleich → identisch",
       [geaendert16[0], geaendert16[2], wV15.sicherungAuswerten(mitZeiten(KEINE), wV15.eval("daten"), "2026-11-24").details, vgl16(PLAENE16)[0]],
       ["abweichend", ["1 Tagesplan geändert (24.11.)"], ["1 Vorlage geändert"], "identisch"]);
@@ -5195,8 +5201,8 @@ async function start() {
       const d = kopie(wV15.datenEinlesen(await (await fetch(datei, { cache: "no-store" })).text()));
       kette16.push(datei + ": " + [d.version, JSON.stringify(d.tagesplaene), d.vorlagen.every(v => JSON.stringify(v.zeiten) === JSON.stringify(KEINE))].join("/"));
     }
-    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v15): Version 16, keine Tagespläne, alle Vorlagen „wie Arbeit“",
-      kette16, ketteDateien14.concat(["daten-v14.json", "daten-v15.json"]).map(d => d + ": 16/[]/true"));
+    gleich("Umwandlung aus allen älteren Versionen (Testdateien v1 bis v15): Version 17, keine Tagespläne, alle Vorlagen „wie Arbeit“",
+      kette16, ketteDateien14.concat(["daten-v14.json", "daten-v15.json"]).map(d => d + ": 17/[]/true"));
     wV15.frameElement.remove();
 
     // -------------------------------------------------------------
@@ -5807,7 +5813,7 @@ async function start() {
     await w.abfahrtUebernehmen();
     gleich("„Übernehmen“ 18:30: im Tagesplan (Arbeit, verschobene Rückfahrt), auch in der Sicherung; alles andere unverändert; Meldung",
       [JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).tagesplaene, gespeichertOhnePlan() === daten75, kopie(w.eval("daten.einstellungen")), toast()[0], w.exportInhalt().includes("18:30")],
-      [[{ datum: D, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "18:30" } }], true, einst75, "Rückfahrt heute ab 18:30 statt 16:00", true]);
+      [[{ datum: D, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "18:30", rueckfahrt2: null } }], true, einst75, "Rückfahrt heute ab 18:30 statt 16:00", true]);
     ans = w.wetterAnsicht(T75);
     const r75 = ans.naechsterTag.fahrten[1];
     gleich("Neues Zeitfenster 18:30–19:30: Ampel, Kleidung „beim Fahren“, Wind, Sonne und Abfahrtsfenster dafür",
@@ -6587,7 +6593,7 @@ async function start() {
       [["15:30", "−30 min"], "Abfahrt 15:30, 30 Minuten früher als geplant. Ampel gelb.", "Vorschau Rückfahrt 15:30–16:30 gelb:"]);
     await w.abfahrtUebernehmen();
     gleich("„Übernehmen“ früher: Meldung „Rückfahrt heute ab 15:30 statt 16:00“, nur im Hilfsspeicher",
-      [toast()[0], verschobenAm(D)], ["Rückfahrt heute ab 15:30 statt 16:00", { hinfahrt: null, rueckfahrt: "15:30" }]);
+      [toast()[0], verschobenAm(D)], ["Rückfahrt heute ab 15:30 statt 16:00", { hinfahrt: null, rueckfahrt: "15:30", rueckfahrt2: null }]);
     gleich("Karte: „⏰ Abfahrt heute 15:30 statt 16:00 · zurücksetzen“ und „Abfahrt heute ändern …“",
       [ohneTags(karteVon(T85, "Rückfahrt").querySelector(".verschoben").innerHTML), ohneTags(karteVon(T85, "Rückfahrt").querySelector('[data-action="abfahrt-aendern"]').innerHTML)],
       ["⏰ Abfahrt heute 15:30 statt 16:00 · zurücksetzen", "Abfahrt heute ändern …"]);
@@ -6643,10 +6649,10 @@ async function start() {
     gleich("„Abbrechen“: verschobene Abfahrten unverändert", verschobenAm(D), { hinfahrt: "16:30", rueckfahrt: "19:00" });
     verschiebe(D, "16:30", "18:00");
     gleich("Rückfahrt 18:00 und Hinfahrt 16:30 passen zueinander und gelten beide (ab 5i; bis 5h fiel die Hinfahrt weg, weil sie gegen die geplante Rückfahrt geprüft wurde)",
-      [kopie(w.fahrtZeitenAm(D).verschoben), w.wetterAnsicht(T85).naechsterTag.fahrten.map(f => f.fahrt.von)], [{ datum: D, hinfahrt: "16:30", rueckfahrt: "18:00" }, ["16:30", "18:00"]]);
+      [kopie(w.fahrtZeitenAm(D).verschoben), w.wetterAnsicht(T85).naechsterTag.fahrten.map(f => f.fahrt.von)], [{ datum: D, hinfahrt: "16:30", rueckfahrt: "18:00", rueckfahrt2: null }, ["16:30", "18:00"]]);
     verschiebe(D, "16:30", "16:15");
     gleich("Passen beide nicht zueinander, gilt wie bisher die Prüfung nacheinander (Hinfahrt gegen die geplante Rückfahrt, dann die Rückfahrt)",
-      kopie(w.fahrtZeitenAm(D).verschoben), { datum: D, hinfahrt: null, rueckfahrt: "16:15" });
+      kopie(w.fahrtZeitenAm(D).verschoben), { datum: D, hinfahrt: null, rueckfahrt: "16:15", rueckfahrt2: null });
     verschiebe(D, null, null);
     // Darstellung auf 375 pt: vier Tasten in einer Zeile, Text passt, mindestens 44 pt hoch
     const rahmen85 = { width: w.frameElement.style.width, height: w.frameElement.style.height };
@@ -6725,7 +6731,7 @@ async function start() {
       teil86(nach86, BLEIBT86), teil86(plan86, BLEIBT86));
     gleich("… die Wetterwerte und das Zeitfenster sind neu (im Stehen −5 °C, 0 °C, Regen 80 %, 18:00–19:00 statt 16:00)",
       [[nach86.gefuehlt, nach86.temperatur, nach86.regenWahrscheinlichkeit, nach86.ampel], zeitVon(nach86), nach86.beimFahren !== plan86.beimFahren,
-        Object.keys(nach86).filter(k => !BLEIBT86.includes(k)).every(k => w.eval("WETTERWERTE_FAHRT").includes(k)), toast()],
+        Object.keys(nach86).filter(k => !BLEIBT86.includes(k) && k !== "unterbrechung").every(k => w.eval("WETTERWERTE_FAHRT").includes(k)), toast()],
       [[-5, 0, 80, "gelb"], ["18:00", "19:00", "18:00", "16:00"], true, true, ["Wetterwerte der Rückfahrt neu berechnet, Empfehlung bleibt", true]]);
     gleich("… die Zählung der Rückmeldungen je Stufe (rueckmeldungenSeitAenderung) ist unverändert", kopie(w.rueckmeldungenSeitAenderung()), zaehlung86);
     w.rueckgaengig();
@@ -7367,13 +7373,14 @@ async function start() {
     // -------------------------------------------------------------
     abschnitt("91b. Ohne Unterbrechung der Rückfahrt: Reiter Wetter, Übersicht, Eintragsansicht und Wetter für einen Eintrag wie in 6b (tests/ausgabe-6b.json), auch mit geplanter „Arbeit + Termin“, „Andere“ und verschobener Abfahrt");
     const alt91b = await (await fetch("ausgabe-6b.json", { cache: "no-store" })).json(), neu91b = ausgabeSzenarien(w, "6b");
-    const normal91b = html => { const d = document.createElement("div"); d.innerHTML = html; return d.innerHTML; };
+    // Neu in 6c und deshalb hier ausgenommen: bei „Andere“ der Schalter „Rückfahrt mit Unterbrechung“ und im Eintrag das leere Feld „unterbrechung“
+    const normal91b = html => { const d = document.createElement("div"); d.innerHTML = html; d.querySelectorAll(".plan-schalter").forEach(x => x.remove()); return d.innerHTML; };
     const abweichung91b = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return "6b: …" + a.slice(Math.max(0, i - 60), i + 160) + "\nneu: …" + b.slice(Math.max(0, i - 60), i + 160); };
     gleich("Vergleichsdatei aus Release 6b, dieselben 20 Szenarien", [alt91b.appVersion, Object.keys(neu91b)], ["6b", Object.keys(alt91b.ausgabe)]);
     gleich("Die Szenarien enthalten Karten, die geplante Rückfahrt 17:30–18:15, verschobene Abfahrten und Einträge (kein Vergleich leerer Seiten)",
       [["👕", "17:30–18:15", "statt", "Teilstrecke 1"].map(t => Object.values(alt91b.ausgabe).filter(x => (x.wetter + x.eintraege).includes(t)).length >= (t === "👕" ? 12 : 1)), Object.values(alt91b.ausgabe).filter(x => x.neu !== "null").length >= 18], [[true, true, true, true], true]);
     Object.keys(alt91b.ausgabe).forEach(name => [["wetter", "Reiter Wetter"], ["uebersicht", "Übersicht"], ["eintraege", "Einträge"], ["neu", "Wetter für einen Eintrag"]].forEach(([k, titel]) => {
-      const a = k === "neu" ? alt91b.ausgabe[name][k] : normal91b(alt91b.ausgabe[name][k]), b = k === "neu" ? neu91b[name][k] : normal91b(neu91b[name][k]);
+      const a = k === "neu" ? alt91b.ausgabe[name][k] : normal91b(alt91b.ausgabe[name][k]), b = k === "neu" ? neu91b[name][k] && neu91b[name][k].replace(',"unterbrechung":null', "") : normal91b(neu91b[name][k]);
       wahr(titel + ": „" + name + "“ wie in 6b", a === b, a === b ? "" : abweichung91b(a, b));
     }));
 
@@ -7385,7 +7392,7 @@ async function start() {
     const stelle92 = (datum, u) => { w.Date.now = () => zeit(datum, u); w.heute = () => datum; };
     const ARBEIT92 = { id: "v-arbeit", name: "Arbeit", km: 12, arbeitsweg: true, zeiten: KEINE };
     const TERMIN92 = { id: "v-termin", name: "Arbeit + Termin", km: 15, arbeitsweg: true, zeiten: { hinfahrt: null, rueckfahrt: TEIL("17:30", 60) } };
-    const PLAN92 = (datum, aend = {}) => Object.assign({ datum, art: "vorlage", vorlageId: "v-termin", zeiten: null, verschoben: KEINE }, aend);
+    const PLAN92 = (datum, aend = {}) => Object.assign({ datum, art: "vorlage", vorlageId: "v-termin", zeiten: null, verschoben: NICHTS }, aend);
     const daten92 = (plaene = [], { vorlagen = [ARBEIT92, TERMIN92], wetter = {}, einst = {}, ...rest } = {}) => {
       w.eval("wetterWahl = null; fahrtAufgeklappt.clear(); rueckmeldungOffen.clear(); rueckgaengigStand = null");
       w.eval("daten = datenEinlesen(" + JSON.stringify(JSON.stringify(Object.assign({ version: 16, fahrrad: F("2026-10-20", 0),
@@ -7445,7 +7452,7 @@ async function start() {
     await w.abfahrtUebernehmen();
     gleich("Übernommen: im selben Plan gespeichert, Karte „Abfahrt 17:45 statt 17:30“, Meldung mit Datum",
       [plaene92(), ohneTags(inhaltHtml()).includes("Rückfahrt 17:45–18:45 ⏰ Abfahrt 17:45 statt 17:30"), toast()[0]],
-      [[PLAN92(D, { verschoben: { hinfahrt: null, rueckfahrt: "17:45" } })], true, "Rückfahrt am Di 27.10. ab 17:45 statt 17:30"]);
+      [[PLAN92(D, { verschoben: { hinfahrt: null, rueckfahrt: "17:45", rueckfahrt2: null } })], true, "Rückfahrt am Di 27.10. ab 17:45 statt 17:30"]);
     const balken92 = w.zeitleisteBalken({ beste: { minuten: 1050 } }, w.wetterAnsicht().naechsterTag.fahrten[1].fahrt, w.fahrtZeitenAm(D).rueckfahrt, 1020, 1140, false).map(b => b.text);
     gleich("Zeitleiste an einem anderen Tag: „geändert 17:45–18:45“ statt „heute“", balken92[0], "geändert 17:45–18:45");
     // Neustart, am nächsten Tag
@@ -7469,7 +7476,7 @@ async function start() {
     await warten(0);
     gleich("„zurücksetzen“ in der Karte: wieder 17:30, die Vorlage bleibt geplant", [plaene92(), zeiten92()[1]], [[PLAN92(D)], "17:30–18:30"]);
     // Gelöschte Vorlage, verlorenes Merkmal
-    const VERSCH92 = PLAN92(D, { verschoben: { hinfahrt: null, rueckfahrt: "17:45" } });
+    const VERSCH92 = PLAN92(D, { verschoben: { hinfahrt: null, rueckfahrt: "17:45", rueckfahrt2: null } });
     daten92([VERSCH92], { vorlagen: [ARBEIT92] });
     text92 = reiter92();
     gleich("Vorlage gelöscht: es gilt wieder Arbeit, beide Gründe stehen da, die verschobene Abfahrt bleibt gespeichert und gilt nicht",
@@ -7489,7 +7496,7 @@ async function start() {
     tippeAb(15);
     await w.abfahrtUebernehmen();
     gleich("Neue Verschiebung, während der Plan nicht gilt: Sie gilt (16:15), geplant ist jetzt Arbeit, die Meldung sagt es",
-      [plaene92(), zeiten92()[1], toast()[0]], [[PLAN92(D, { art: "arbeit", vorlageId: null, verschoben: { hinfahrt: null, rueckfahrt: "16:15" } })], "16:15–17:15", "Rückfahrt heute ab 16:15 statt 16:00. Geplant ist jetzt „Arbeit“"]);
+      [plaene92(), zeiten92()[1], toast()[0]], [[PLAN92(D, { art: "arbeit", vorlageId: null, verschoben: { hinfahrt: null, rueckfahrt: "16:15", rueckfahrt2: null } })], "16:15–17:15", "Rückfahrt heute ab 16:15 statt 16:00. Geplant ist jetzt „Arbeit“"]);
     // Löschen in den Einstellungen mit „Rückgängig“
     daten92([PLAN92(D)]);
     w.frage = async () => true;
@@ -7571,7 +7578,7 @@ async function start() {
     const pf92 = () => ["hinfahrt-abfahrt", "hinfahrt-dauer", "rueckfahrt-abfahrt", "rueckfahrt-dauer"].map(f => feld("plan-" + f) && feld("plan-" + f).value);
     const pfehler92 = () => ["hinfahrt", "rueckfahrt"].map(a => feld("plan-" + a + "-fehler").textContent);
     gleich("„Andere“: Felder mit den Werten von Arbeit, keine Kilometer, gespeichert",
-      [pf92(), w.document.querySelectorAll("#tagesplan input").length, plaene92()], [["06:00", "60", "16:00", "60"], 4, [PLAN92(D, { art: "andere", vorlageId: null, zeiten: { hinfahrt: TEIL("06:00", 60), rueckfahrt: TEIL("16:00", 60) } })]]);
+      [pf92(), w.document.querySelectorAll("#tagesplan input:not([type=checkbox])").length, plaene92()], [["06:00", "60", "16:00", "60"], 4, [PLAN92(D, { art: "andere", vorlageId: null, zeiten: { hinfahrt: TEIL("06:00", 60), rueckfahrt: TEIL("16:00", 60) } })]]);
     aendere92("plan-rueckfahrt-abfahrt", "14:30");
     aendere92("plan-rueckfahrt-dauer", "45");
     gleich("Eigene Zeiten gelten sofort (14:30–15:15), ohne Meldung mit „Rückgängig“", [zeiten92(), ohneTags(inhaltHtml()).includes("Rückfahrt 14:30–15:15"), w.fahrtZeitenAm(D).endeMin], [["06:00–07:00", "14:30–15:15"], true, 915]);
@@ -7617,10 +7624,10 @@ async function start() {
     const passt92 = () => w.document.getElementById("inhalt").scrollWidth <= w.document.getElementById("inhalt").clientWidth;
     const flaechen92 = sel => [...w.document.querySelectorAll(sel)].map(x => x.getBoundingClientRect()).filter(r => r.width).map(r => [r.height >= 44, r.right <= 375.5 && r.left >= -0.5].join());
     gleich("375 pt: Tagesplan mit „Andere“, langem Namen und Hinweis ohne waagerechtes Scrollen, Tippflächen mind. 44 pt",
-      [passt92(), new Set(flaechen92("#tagesplan select, #tagesplan input, #tagesplan button")).size, flaechen92("#tagesplan select, #tagesplan input, #tagesplan button")[0], flaechen92("#tagesplan select, #tagesplan input, #tagesplan button").length], [true, 1, "true,true", 6]);
+      [passt92(), new Set(flaechen92("#tagesplan select, #tagesplan input:not([type=checkbox]), #tagesplan .plan-schalter, #tagesplan button")).size, flaechen92("#tagesplan select, #tagesplan input:not([type=checkbox]), #tagesplan .plan-schalter, #tagesplan button")[0], flaechen92("#tagesplan select, #tagesplan input:not([type=checkbox]), #tagesplan .plan-schalter, #tagesplan button").length], [true, 1, "true,true", 7]);
     gleich("VoiceOver: jedes Feld mit Beschriftung samt Fahrt, Fehlerzeilen als Live-Region",
       [[...w.document.querySelectorAll("#tagesplan select, #tagesplan input")].map(x => ohneTags(x.labels[0].innerHTML)), [...w.document.querySelectorAll("#tagesplan .feldhinweis")].every(x => x.getAttribute("aria-live") === "polite")],
-      [["Geplant:", "Hinfahrt: Abfahrt", "Hinfahrt: Dauer (min)", "Rückfahrt: Abfahrt", "Rückfahrt: Dauer (min)"], true]);
+      [["Geplant:", "Hinfahrt: Abfahrt", "Hinfahrt: Dauer (min)", "Rückfahrt: Abfahrt", "Rückfahrt: Dauer (min)", "Rückfahrt mit Unterbrechung"], true]);
 
     // Einstellungen → Vorlagen
     daten92([PLAN92(D)]);
@@ -7631,14 +7638,14 @@ async function start() {
     feld("v-zeiten-arbeit").querySelector("button").click();
     gleich("… der Weg führt in den Reiter Einstellungen", [w.eval("aktiverTab"), feld("fenster").open], ["einstellungen", false]);
     w.vorlageFormular("v-termin");
-    const formBreite92 = feld("fensterinhalt").scrollWidth <= feld("fensterinhalt").clientWidth + 1;
+    const formBreite92 = passt92();
     gleich("Weitere Vorlage: Hin- und Rückfahrt je „wie Arbeit“ oder eigene Zeit; Felder nur bei eigener; bei 375 pt ohne waagerechtes Scrollen, mind. 44 pt",
       [feld("v-hinfahrt-art").value, sichtbar92("v-hinfahrt-abfahrt"), feld("v-rueckfahrt-art").value, feld("v-rueckfahrt-abfahrt").value, feld("v-rueckfahrt-dauer").value, formBreite92, flaechen92("#v-zeiten select, #v-zeiten input").every(x => x === "true,true"),
         ohneTags(feld("v-rueckfahrt-abfahrt").labels[0].innerHTML)],
       ["arbeit", false, "eigen", "17:30", "60", true, true, "Rückfahrt: Abfahrt"]);
     const meldungen92 = [];
     w.alert = t => meldungen92.push(t);
-    const speichere92 = async werte => { Object.entries(werte).forEach(([id, x]) => { feld(id).value = x; }); await w.vorlageSpeichern("v-termin"); return feld("fenster").open; };
+    const speichere92 = async werte => { Object.entries(werte).forEach(([id, x]) => { feld(id).value = x; }); await w.vorlageSpeichern("v-termin"); return w.eval("einstellungenSeite") === "vorlage"; };
     aendere92("v-hinfahrt-art", "eigen");
     const auf92 = sichtbar92("v-hinfahrt-abfahrt");
     const offen92 = [await speichere92({ "v-hinfahrt-abfahrt": "17:00", "v-hinfahrt-dauer": "45" }), await speichere92({ "v-hinfahrt-abfahrt": "06:00", "v-rueckfahrt-abfahrt": "23:30" }), await speichere92({ "v-rueckfahrt-abfahrt": "17:30", "v-rueckfahrt-dauer": "4" })];
@@ -7651,7 +7658,7 @@ async function start() {
     w.vorlageFormular("v-termin");
     feld("v-arbeitsweg").click();
     gleich("Ohne Merkmal Arbeitsweg: keine Zeiten im Formular", sichtbar92("v-zeiten"), false);
-    w.fensterSchliessen();
+    w.unterseiteZeigen("vorlagen");
     w.vorlageVerschieben("v-termin", -1);
     gleich("Eine andere Vorlage wird „Arbeit“ (Reihenfolge): Hinweis, für sie gelten die Einstellungen; ihre eigenen Zeiten bleiben gespeichert",
       [toast()[0], w.arbeitswegVorlage().id, zeiten92()[1], kopie(w.eval("daten.vorlagen[0].zeiten.rueckfahrt"))],
@@ -7759,11 +7766,11 @@ async function start() {
     const HILF = "radkm-test-heute-abfahrt", echtHeute93 = w.isoAusDate(new Date()), gestern93 = plusTageT(echtHeute93, -1);
     const start93 = async (hilf, daten, danach) => { localStorage.setItem(TEST_SCHLUESSEL, daten); if (hilf === null) localStorage.removeItem(HILF); else localStorage.setItem(HILF, hilf);
       const x = await appLaden(), erg = [kopie(x.eval("daten.tagesplaene")), localStorage.getItem(HILF), x.eval("ladeFehler"), danach ? danach(x) : null]; x.frameElement.remove(); return erg; };
-    const VER93 = (datum, h, r) => JSON.stringify({ datum, hinfahrt: h, rueckfahrt: r }), PLANV = { datum: echtHeute93, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "18:30" } };
+    const VER93 = (datum, h, r) => JSON.stringify({ datum, hinfahrt: h, rueckfahrt: r }), PLANV = { datum: echtHeute93, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "18:30", rueckfahrt2: null } };
     const erster93 = await start93(VER93(echtHeute93, null, "18:30"), v15Text, x => x.fahrtZeitenAm(echtHeute93).rueckfahrt.von);
     const gespeichert93 = localStorage.getItem(TEST_SCHLUESSEL);
-    gleich("Verschiebung von heute aus 6a übersteht das Update: jetzt im Tagesplan, gespeichert als Version 16, Hilfsspeicher gelöscht, sie gilt",
-      [erster93, JSON.parse(gespeichert93).version, JSON.parse(gespeichert93).eintraege.length], [[[PLANV], null, null, "18:30"], 16, v15d.eintraege.length]);
+    gleich("Verschiebung von heute aus 6a übersteht das Update: jetzt im Tagesplan, gespeichert als Version 17, Hilfsspeicher gelöscht, sie gilt",
+      [erster93, JSON.parse(gespeichert93).version, JSON.parse(gespeichert93).eintraege.length], [[[PLANV], null, null, "18:30"], 17, v15d.eintraege.length]);
     // (speichern() berechnet wie immer den Kilometerstand erledigter Aufträge)
     w.eval("daten = datenEinlesen(" + JSON.stringify(v15Text) + "); speichern()");
     const ohneUebernahme93 = JSON.parse(localStorage.getItem(TEST_SCHLUESSEL));
@@ -7864,7 +7871,7 @@ async function start() {
 
 // Prüft, dass alle Angaben aus Version 1 erhalten sind und die neuen Felder ergänzt wurden
 function pruefeUmwandlungV1(d, v1) {
-  gleich("version = 16", d.version, 16);
+  gleich("version = 17", d.version, 17);
   gleich("Fahrrad: alte Felder erhalten, neue Felder leer", d.fahrrad,
     Object.assign({}, v1.fahrrad, { rahmennummer: "", beschreibung: "" }));
   gleich("Einstellungen: Standardwerte (Fahrtage Mo, Di, Fr; keine Jahresziele; Wetter ohne Orte)", d.einstellungen, stdEinstellungen());
@@ -7892,7 +7899,7 @@ function pruefeUmwandlungV1(d, v1) {
 
 // Prüft, dass alle Angaben aus Version 2 erhalten sind und die neuen Felder ergänzt wurden
 function pruefeUmwandlungV2(d, v2, wo) {
-  gleich(wo + ": version = 16", d.version, 16);
+  gleich(wo + ": version = 17", d.version, 17);
   gleichInhalt(wo + ": Fahrrad unverändert (mit Rahmennummer und mehrzeiliger Beschreibung)", d.fahrrad, v2.fahrrad);
   gleich(wo + ": Einstellungen mit Standardwerten ergänzt (auch Wetter)", d.einstellungen, stdEinstellungen());
   gleichInhalt(wo + ": Vorlagen erhalten, Arbeitsweg aus", d.vorlagen, vorlagenV16(v2.vorlagen.map(v => Object.assign({}, v, { arbeitsweg: false }))));

@@ -91,7 +91,7 @@ function fahrtagHtml(t, titel, n, alt, jetzt) {
   let html = '<h2 style="margin-top:8px">' + esc(titel) + '</h2>' + abwesenheitHinweisHtml(n, jetzt);
   if (n && n.vorlaeufig) html += '<div class="klein">' + esc(endgueltigText(n, isoAusDate(new Date(jetzt)))) + '</div>';
   html += tagesplanHtml(t.zeiten);
-  t.fahrten.forEach(f => { html += fahrtKarte(f, alt); });
+  t.fahrten.forEach(f => { html += f.teile ? unterbrechungHtml(f, alt) : fahrtKarte(f, alt); });
   if (t.kleidungsHinweis) html += '<div class="hinweis info">👕 ' + esc(t.kleidungsHinweis) + '</div>';
   return html;
 }
@@ -170,29 +170,57 @@ function fahrtKarte(f, alt) {
     html += '<div class="verschoben">⏰ Abfahrt ' + (f.heute ? "heute " : "") + f.zeit.abfahrt + ' statt ' + f.zeit.geplanteAbfahrt +
       ' · <button type="button" class="link" data-action="abfahrt-zuruecksetzen" data-art="' + f.art + '"' + datumAttribut(f) + '>zurücksetzen</button></div>';
   }
-  if (!b) html += '<div class="klein">Für diese Zeit liegt noch keine Vorhersage vor.</div>';
+  if (f.weg) html += '<div class="klein teil-weg">' + esc(f.weg) + '</div>';
+  if (f.fehlt) html += '<div class="klein">Für ' + esc(f.fehlt) + ' ist noch kein Wetter geladen. Ampel und Kleidung erscheinen nach dem nächsten „Aktualisieren“.</div>';
+  else if (!b) html += '<div class="klein">Für diese Zeit liegt noch keine Vorhersage vor.</div>';
   else {
     html += '<div class="ampelzeile">' + ampelText(b) + '</div>' +
       '<div class="klein">' + werteText(b.werte, false) + '</div>' +
       (f.sonne ? '<div class="sonne">' + esc(f.sonne) + '</div>' : "") +
-      '<div style="margin-top:6px">👕 Kleidung</div><div class="klein">' + gefuehltZeileHtml(f, b.werte.gefuehlt) + '</div>' + kleidungBereicheHtml(f.kleidung) +
-      fahrtHinweisHtml(f.kleidung) +
+      // Teil einer Rückfahrt mit Unterbrechung: Die Kleidung steht nur einmal, unter beiden Teilen
+      (f.teil ? '<div class="klein">' + gefuehltZeileHtml(f, b.werte.gefuehlt) + '</div>'
+        : '<div style="margin-top:6px">👕 Kleidung</div><div class="klein">' + gefuehltZeileHtml(f, b.werte.gefuehlt) + '</div>' + kleidungBereicheHtml(f.kleidung) +
+          fahrtHinweisHtml(f.kleidung)) +
       (f.wind ? windHtml(f.wind) : "") +
       (f.abfahrt && f.abfahrt.zeigen ? abfahrtHtml(f) : "");
   }
   return html + abfahrtKnopfHtml(f) + '</div>';
+}
+// Rückfahrt mit Unterbrechung (ab 6c, N9): Teil 1, Aufenthalt, Teil 2 und darunter
+// einmal die gemeinsame Kleidung. Sie bleibt im Aufenthalt und in Teil 2 stehen, auch
+// wenn Teil 1 schon als „vorbei“ eingeklappt ist; nach Teil 2 nur bei einem aufgeklappten Teil.
+function unterbrechungHtml(f, alt) {
+  const [t1, t2] = f.teile, offen = t => !t.vorbei || fahrtAufgeklappt.has(t.datum + "|" + t.art);
+  return fahrtKarte(t1, alt) + (f.aufenthalt ? aufenthaltHtml(f.aufenthalt, t2.weg ? f.zeit.ziel.name : null) : "") + fahrtKarte(t2, alt) +
+    (f.kleidung && (offen(t1) || offen(t2)) ? rueckfahrtKleidungHtml(f, alt) : "");
+}
+function aufenthaltHtml(text, ort) { return '<div class="aufenthalt">Aufenthalt ' + text + (ort ? ' · ' + esc(ort) : "") + '</div>'; }
+function rueckfahrtKleidungHtml(f, alt) {
+  const regen = f.teile.filter(t => f.massgeblich.regen.includes(t.teil))[0], stufe = f.teile.filter(t => f.massgeblich.stufe.includes(t.teil))[0];
+  const wert = f.grundlage === "fahrt" ? "beim Fahren " + (stufe.beimFahren.ohneRichtung ? "ca. " : "") + gradText(stufe.beimFahren.beimFahren) : "im Stehen " + gradText(stufe.bewertung.werte.gefuehlt);
+  return '<div class="karte rueck-kleidung' + (f.vorbei ? " veraltet" : alt) + '"><h3>👕 Kleidung für die Rückfahrt</h3>' +
+    '<div class="klein">' + esc(massgeblichText(f.massgeblich, wert, regen ? regen.bewertung.werte.regenWahrscheinlichkeit + " %" : "")) + '</div>' +
+    kleidungBereicheHtml(f.kleidung) + fahrtHinweisHtml(f.kleidung) + gespeichertesWetterKnopf(f, "Gespeichertes Wetter der Rückfahrt ›") + '</div>';
+}
+// "Stufe nach Teil 2 (beim Fahren −5 °C) · Regenzeug wegen Teil 1 (80 %)"; ohne
+// Werte (Eintragsansicht) nur die Teile. "" ohne Angabe
+function massgeblichText(m, wert = "", regen = "") {
+  const mit = (text, x) => text + (x ? " (" + x + ")" : "");
+  return [m.stufe.length ? mit("Stufe nach " + (m.stufe.length > 1 ? "beiden Teilen" : teileText(m.stufe)), wert) : "",
+    m.regen.length ? mit("Regenzeug wegen " + (m.regen.length > 1 ? "beider Teile" : teileText(m.regen)), regen) : ""].filter(Boolean).join(" · ");
 }
 // Tasten nennen das Datum nur, wenn es nicht heute ist (ohne Angabe gilt heute)
 function datumAttribut(f) { return f.heute ? "" : ' data-datum="' + f.datum + '"'; }
 // Unten in den Karten: „Abfahrt heute ändern …“ bzw. (ab 6b) „Abfahrt am Mo 28.12.
 // ändern …“, heute dazu der Weg zum gespeicherten Wetter dieser Fahrt
 function abfahrtKnopfHtml(f) {
-  let html = '<div class="knopfreihe"><button type="button" data-action="abfahrt-aendern" data-art="' + f.art + '"' + datumAttribut(f) + '>Abfahrt ' +
-    (f.heute ? "heute" : "am " + esc(tagKurz(f.datum))) + ' ändern …</button></div>';
-  if (!f.heute) return html;
-  const e = eintragAm(f.datum), fw = e && e.wetter && e.wetter[f.art === "hinfahrt" ? "hin" : "rueck"];
-  if (fw) html += '<button type="button" class="leise weg" data-action="eintrag-ansehen" data-id="' + e.id + '">Gespeichertes Wetter dieser Fahrt ›</button>';
-  return html;
+  const text = 'Abfahrt ' + (f.heute ? "heute" : "am " + esc(tagKurz(f.datum))) + ' ändern …';
+  return '<div class="knopfreihe"><button type="button" data-action="abfahrt-aendern" data-art="' + f.art + '"' + datumAttribut(f) + (f.teil ? ' aria-label="' + f.name + ': ' + text + '"' : "") + '>' + text + '</button></div>' +
+    (f.teil ? "" : gespeichertesWetterKnopf(f, "Gespeichertes Wetter dieser Fahrt ›"));
+}
+function gespeichertesWetterKnopf(f, text) {
+  const e = f.heute && eintragAm(f.datum), fw = e && e.wetter && e.wetter[f.art === "hinfahrt" ? "hin" : "rueck"];
+  return fw ? '<button type="button" class="leise weg" data-action="eintrag-ansehen" data-id="' + e.id + '">' + text + '</button>' : "";
 }
 // ---------- „Abfahrt heute ändern …“ (ab 5i, B21; 5e–5h „Heute später los …“, B14.2), ab 6b auch für den nächsten Fahrtag ----------
 
@@ -205,14 +233,17 @@ function abfahrtKnopfHtml(f) {
 // die Einstellungen bleiben. Gespeichert wird sie im Tagesplan (ab 6b, bis 6a nur
 // auf dem Gerät). Ausgangspunkt ist die Zeit der geplanten Vorlage; ist für den Tag
 // schon eine andere Vorlage eingetragen, deren Zeit.
-let formAbfahrt = null; // { art, datum, heute, geplant, abMin, jetzt }
+let formAbfahrt = null; // { art, name, datum, heute, geplant, abMin, jetzt }
 const ABFAHRT_TASTE = { "-60": ["−1 h", "1 Stunde früher"], "-15": ["−15 min", "15 Minuten früher"], "15": ["+15 min", "15 Minuten später"], "60": ["+1 h", "1 Stunde später"] };
 function abfahrtFormular(art, jetzt = Date.now(), datum = isoAusDate(new Date(jetzt))) {
   const h = isoAusDate(new Date(jetzt)), z = fahrtZeitenAm(datum);
-  const zf = z[art], plan = fahrtZeitfenster(art, datum, z.fahrzeiten, null), heuteIst = datum === h, tag = heuteIst ? "heute" : tagKurz(datum, h);
+  const zf = abfahrtFenster(z, art);
+  if (!zf) { zeichnen(); meldung("Nicht mehr möglich – Ansicht aktualisiert"); return; }
+  const plan = fahrtZeitfenster(art, datum, z.fahrzeiten, null), heuteIst = datum === h, tag = heuteIst ? "heute" : tagKurz(datum, h);
   const eingetragen = z.eingetragen && z.eingetragen.id !== (z.plan.vorlage || {}).id;
-  formAbfahrt = { art, datum, heute: heuteIst, geplant: zf.geplant, abMin: minutenAus(zf.abfahrt || zf.geplant), jetzt };
-  fensterOeffnen('<h2>' + FAHRT_NAME[art] + ': Abfahrt ' + (heuteIst ? "" : "am ") + esc(tag) + '</h2>' +
+  const name = abfahrtName(art, !!z.rueckfahrt.teile);
+  formAbfahrt = { art, name, datum, heute: heuteIst, geplant: zf.geplant, abMin: minutenAus(zf.abfahrt || zf.geplant), jetzt };
+  fensterOeffnen('<h2>' + name + ': Abfahrt ' + (heuteIst ? "" : "am ") + esc(tag) + '</h2>' +
     '<div class="klein">' + (eingetragen ? "Eingetragen (" + esc(z.eingetragen.name) + ")" : "Geplant") + ': Abfahrt ' + plan.geplant + ', Fahrt ' + plan.von + '–' + plan.bis +
     '. Die Dauer bleibt. Gilt nur für ' + esc(tag) + '; die Einstellungen bleiben.</div>' +
     '<div id="ab-anzeige" class="abfahrt-anzeige" aria-live="polite" aria-atomic="true">' + abfahrtAnzeigeHtml() + '</div>' +
@@ -290,7 +321,7 @@ function abfahrtAktualisieren() {
   if (planGrund) plan.setAttribute("aria-describedby", planGrund); else plan.removeAttribute("aria-describedby");
   const vorschau = document.getElementById("ab-vorschau"), v = st.vorschau;
   if (st.fehler) { vorschau.innerHTML = '<div class="hinweis warn">' + esc(st.fehler) + '</div>'; return; }
-  vorschau.innerHTML = '<div class="klein">Vorschau ' + FAHRT_NAME[f.art] + ' ' + v.zf.von + '–' + v.zf.bis + '</div>' +
+  vorschau.innerHTML = '<div class="klein">Vorschau ' + f.name + ' ' + v.zf.von + '–' + v.zf.bis + '</div>' +
     (v.bewertung ? '<div class="ampelzeile">' + ampelText(v.bewertung) + '</div>' : '<div class="klein">Für diese Zeit liegt noch keine Vorhersage vor.</div>');
 }
 // „Übernehmen“: Ampel, Kleidung, Wind, Sonne und Abfahrtsfenster rechnen dann mit
@@ -307,7 +338,7 @@ async function abfahrtUebernehmen() {
   zeichnen();
   // Galt der Plan nicht mehr (Rückfall auf Arbeit), ist jetzt Arbeit geplant
   const wiederArbeit = neu && z.plan.rueckfall ? ". Geplant ist jetzt „" + arbeitName() + "“" : "";
-  meldung(neu ? FAHRT_NAME[f.art] + (f.heute ? " heute" : " am " + tagKurz(f.datum)) + " ab " + neu + " statt " + f.geplant + wiederArbeit : FAHRT_NAME[f.art] + " wieder wie geplant",
+  meldung(neu ? f.name + (f.heute ? " heute" : " am " + tagKurz(f.datum)) + " ab " + neu + " statt " + f.geplant + wiederArbeit : f.name + " wieder wie geplant",
     wiederArbeit ? { dauer: 5000 } : {});
   await eintragWetterNachVerschiebung(f.art, f.datum, f.jetzt);
 }
@@ -324,9 +355,10 @@ function verschiebungSpeichern(datum, art, neu) {
 async function abfahrtZuruecksetzen(art, jetzt = Date.now(), datum = isoAusDate(new Date(jetzt))) {
   const plan = tagesplanAm(datum);
   if (!plan || !plan.verschoben[art]) return;
+  const name = abfahrtName(art, !!fahrtZeitenAm(datum).rueckfahrt.teile);
   if (!verschiebungSpeichern(datum, art, null)) return;
   zeichnen();
-  meldung(FAHRT_NAME[art] + " wieder wie geplant");
+  meldung(name + " wieder wie geplant");
   await eintragWetterNachVerschiebung(art, datum, jetzt);
 }
 // Ist für den Tag schon ein Eintrag mit Wetter aus der Vorhersage gespeichert, fragt
@@ -338,25 +370,32 @@ async function abfahrtZuruecksetzen(art, jetzt = Date.now(), datum = isoAusDate(
 // Rückmeldung bleiben. Die Rückmeldung (mit Bereichen und Kommentar) bleibt immer;
 // ohne Zustimmung bleibt alles, wie es ist. „Rückgängig“ nimmt den ganzen Eintrag
 // zurück, die verschobene Abfahrt bleibt.
+// Rückfahrt mit Unterbrechung (ab 6c): Begonnen hat sie mit Teil 1; dann ändern sich
+// nur die Wetterwerte des verschobenen Teils (und die daraus abgeleiteten gemeinsamen).
+// Hat der Eintrag nicht dieselben Teile wie heute die Vorlage, bleibt er unverändert.
 async function eintragWetterNachVerschiebung(art, datum, jetzt = Date.now()) {
   const e = eintragAm(datum), k = art === "hinfahrt" ? "hin" : "rueck";
   if (!e || !mitWetter(e) || !e.wetter || e.wetter.quelle !== "vorhersage") return false;
   const neu = wetterAusVorhersage(datum, null, jetzt), z = neu && neu[k];
   if (!z) return false;
-  const alt = e.wetter[k];
-  if (alt && alt.von === z.von && alt.bis === z.bis && alt.abfahrt === z.abfahrt) return false;
+  const alt = mitTeilen(e.wetter[k]), nr = art === "rueckfahrt2" ? 1 : 0, teil = x => x.unterbrechung ? x.unterbrechung.teile[nr] : x, zt = teil(z);
+  const zielDabei = x => x.unterbrechung ? x.unterbrechung.zwischenziel : null;
+  if (alt && zielDabei(alt) !== zielDabei(z)) return false;
+  if (alt && teil(alt).von === zt.von && teil(alt).bis === zt.bis && teil(alt).abfahrt === zt.abfahrt) return false;
+  const name = z.unterbrechung ? abfahrtName(art, true) : FAHRT_NAME[art];
   const nachpflegen = !!alt && jetzt >= zeitpunktAm(datum, minutenAus(z.von));
-  if (!await frage("Für " + esc(planTag(datum, isoAusDate(new Date(jetzt)))) + " ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der " + FAHRT_NAME[art] + " für die neue Zeit (" + z.von + "–" + z.bis +
+  if (!await frage("Für " + esc(planTag(datum, isoAusDate(new Date(jetzt)))) + " ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der " + name + " für die neue Zeit (" + zt.von + "–" + zt.bis +
     ") neu berechnen?<br><br>" + (nachpflegen ? "Deine Kleidungsempfehlung und Rückmeldung bleiben." : "Die Kleidungsempfehlung wird für die neue Zeit neu berechnet. Deine Rückmeldung bleibt."),
     "Neu berechnen", "Nein")) return false;
   mitRueckgaengig(() => {
     const x = daten.eintraege.find(y => y.id === e.id), a = x.wetter[k];
-    const fahrt = nachpflegen
-      ? Object.assign({}, a, Object.fromEntries(WETTERWERTE_FAHRT.map(f => [f, z[f]])))
+    const fahrt = nachpflegen && z.unterbrechung
+      ? mitTeilen(Object.assign({}, a, { unterbrechung: Object.assign({}, a.unterbrechung, { teile: a.unterbrechung.teile.map((t, i) => i === nr ? zt : t) }) }))
+      : nachpflegen ? Object.assign({}, a, Object.fromEntries(WETTERWERTE_FAHRT.map(f => [f, z[f]])))
       // Die Rückmeldung bleibt, ab 5f mit Bereichen und Kommentar
       : Object.assign({}, z, a ? { rueckmeldung: a.rueckmeldung, rueckmeldungBereiche: a.rueckmeldungBereiche, rueckmeldungKommentar: a.rueckmeldungKommentar } : {});
     x.wetter = Object.assign({}, x.wetter, { stand: neu.stand, [k]: fahrt });
-  }, nachpflegen ? "Wetterwerte der " + FAHRT_NAME[art] + " neu berechnet, Empfehlung bleibt" : "Gespeichertes Wetter der " + FAHRT_NAME[art] + " neu berechnet", () => {});
+  }, nachpflegen ? "Wetterwerte der " + name + " neu berechnet, Empfehlung bleibt" : "Gespeichertes Wetter der " + (z.unterbrechung ? FAHRT_NAME.rueckfahrt : name) + " neu berechnet", () => {});
   return true;
 }
 
@@ -433,14 +472,14 @@ function abfahrtHtml(f) {
   const ab = f.abfahrt, id = "abfahrt-" + f.datum + "-" + f.art;
   const erste = ab.felder[0].minuten, ende = ab.felder[ab.felder.length - 1].minuten + 15;
   return '<div class="abfahrt"><div class="zeitleiste" role="group" aria-label="Ampel je Viertelstunde von ' + uhrzeitAus(erste) + ' bis ' + uhrzeitAus(ende) +
-    '" aria-describedby="' + id + '">' +
+    '"' + (ab.text ? ' aria-describedby="' + id + '"' : "") + '>' +
     ab.felder.map(x => { const d = feldDetail(x);
       return '<button type="button" class="slot ' + (x.farbe || "leer") + '" data-action="zeitleiste-feld" data-text="' + esc(d.text) +
         '" aria-pressed="false" aria-label="' + esc(d.vorlesen) + '"></button>'; }).join("") + '</div>' +
     zeitachseHtml(zeitachse(erste, ende)) +
     zeitleisteBalken(ab, f.fahrt, f.zeit, erste, ende, f.heute).map(zeitbalkenHtml).join("") +
     '<div class="feld-detail" aria-live="polite"></div>' +
-    '<div class="abfahrt-text" id="' + id + '">🕒 ' + esc(ab.text) + '</div></div>';
+    (ab.text ? '<div class="abfahrt-text" id="' + id + '">🕒 ' + esc(ab.text) + '</div>' : "") + '</div>';
 }
 // Antippen eines Felds der Zeitleiste: zeigt die Zeile zu dieser Viertelstunde
 // unter Achse und Balken und hebt das Feld hervor; erneutes Tippen auf dasselbe
@@ -518,7 +557,7 @@ function wetterKachel(jetzt) {
     inhalt = '<div class="kachel-zeile"><strong>🌦️ ' + esc(fahrtagKurz(a.naechster)) + '</strong>' +
       offen.map(f => ' · <span class="kachel-ampel">' + (f.art === "hinfahrt" ? "Hin" : "Rück") + ' ' + (f.bewertung ? ampelHtml(f.bewertung.farbe) + FARBWORT[f.bewertung.farbe] : "–") + '</span>').join("") + '</div>' + kachelPlan;
     const problem = offen.filter(f => f.bewertung && f.bewertung.farbe !== "gruen").sort((x, y) => (y.bewertung.farbe === "rot") - (x.bewertung.farbe === "rot"))[0];
-    if (problem) inhalt += '<div class="klein">' + problem.name + ' ' + FARBWORT[problem.bewertung.farbe] + ': ' + esc(grundText(problem.bewertung.gruende[0])) + '</div>';
+    if (problem) inhalt += '<div class="klein">' + (problem.bewertungVon || problem.name) + ' ' + FARBWORT[problem.bewertung.farbe] + ': ' + esc(grundText(problem.bewertung.gruende[0])) + '</div>';
     if (!offen.some(f => f.bewertung)) inhalt += laden;
     inhalt += kachelAbwesend;
   }
@@ -594,7 +633,8 @@ function wetterOrteSeite() {
     '<div class="liste" style="margin-top:12px">' + ortZeile("weitererOrt") + '</div>' +
     (w.weitererOrt ? '<label class="haken"><input type="checkbox" data-change="weiterer-ort-aktiv"' + (w.weitererOrt.aktiv ? " checked" : "") + '>' +
       '<span>Weiteren Ort zeigen (aktiv)<br><span class="klein">Der Reiter Wetter zeigt das Wetter dort dann als weitere Auswahl (heute und morgen, ohne Hin- und Rückfahrt), die Übersicht in einer Zeile.</span></span></label>' : "") +
-    '<p class="klein">Koordinaten (auch die der Wegpunkte) werden mit 4 Nachkommastellen gespeichert (ca. 10 m); an Open-Meteo (Vorhersage, Rückblick) und an den Deutschen Wetterdienst bzw. Bright Sky (Warnungen) ' +
+    '<p class="klein">Zwischenziele einer Rückfahrt mit Unterbrechung stehen in der Vorlage (Einstellungen → Vorlagen); ihr Wetter lädt die App immer mit.</p>' +
+    '<p class="klein">Koordinaten (auch die der Wegpunkte und Zwischenziele) werden mit 4 Nachkommastellen gespeichert (ca. 10 m); an Open-Meteo (Vorhersage, Rückblick) und an den Deutschen Wetterdienst bzw. Bright Sky (Warnungen) ' +
     'gehen sie nur auf 3 Nachkommastellen gerundet (ca. 100 m). ' +
     'Für die Ortssuche geht nur der eingegebene Name an Open-Meteo.</p>';
 }
@@ -616,15 +656,18 @@ function ampelKurztext(g) {
 
 // Zustand des Ort-Formulars (Unterseite „ort“, ab 5d statt eines Fensters); die
 // Koordinaten stehen in den Feldern "Breite" und "Länge"
+// Auch für das Zwischenziel einer Vorlage (ab 6c, Rolle „zwischenziel“): Es kommt aus
+// dem Entwurf des Vorlagenformulars (formVorlage) und geht dorthin zurück.
 let formOrt = null; // { rolle, index (nur Wegpunkt; null = neu), treffer, titel, vorschlag }
 
 // Ort des Formulars: Wohnort, Arbeitsort, weiterer Ort oder ein Wegpunkt
 function ortVon(rolle, index) {
   const w = daten.einstellungen.wetter;
+  if (rolle === "zwischenziel") return formVorlage && formVorlage.ziel;
   return rolle === "wegpunkt" ? (index === null ? null : w.wegpunkte[index] || null) : w[rolle];
 }
 function ortTitel(v) {
-  return !v ? "Ort" : v.rolle === "wegpunkt" ? (v.index === null ? "Neuer Wegpunkt" : wegpunktTitel(v.index)) : ORT_TITEL[v.rolle];
+  return !v ? "Ort" : v.rolle === "zwischenziel" ? "Zwischenziel" : v.rolle === "wegpunkt" ? (v.index === null ? "Neuer Wegpunkt" : wegpunktTitel(v.index)) : ORT_TITEL[v.rolle];
 }
 function ortFormular(rolle, index = null) { unterseiteZeigen("ort", { rolle, index }); }
 // Formular als Unterseite (‹ Orte und Strecke): Suche „Ort oder PLZ“ mit Vorschlägen
@@ -638,6 +681,7 @@ function ortSeite(v) {
   return (
     (rolle === "wegpunkt" ? '<p class="klein" style="margin-top:0">Ein Punkt auf deinem Weg zwischen Wohn- und Arbeitsort. Ein neuer Wegpunkt kommt ans Ende, direkt vor den Arbeitsort; ' +
       'die Reihenfolge änderst du unter „Orte und Strecke“ mit ▲/▼.</p>' : "") +
+    (rolle === "zwischenziel" ? '<p class="klein" style="margin-top:0">Der Ort, an dem du die Rückfahrt unterbrichst. Er gilt nur für diese Vorlage und wird erst mit „Speichern“ im Vorlagenformular gespeichert.</p>' : "") +
     '<label for="o-suche">Ort oder PLZ</label>' +
     '<input type="search" id="o-suche" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="z. B. Musterdorf oder 12345" ' +
       'data-input="ort-eingabe" data-enter="ort-suchen">' +
@@ -661,8 +705,8 @@ function ortSeite(v) {
     '<div class="feldhinweis">Gespeichert werden die Koordinaten mit 4 Nachkommastellen (ca. 10 m); an die Wetterdienste gehen sie nur auf 3 Nachkommastellen gerundet (ca. 100 m). ' +
     'Für die Suche geht nur der eingegebene Text an Open-Meteo, schon beim Tippen. Für den Namensvorschlag gehen die gerundeten Koordinaten an den Deutschen Wetterdienst. ' +
     '„In Karten zeigen“ öffnet Apple Karten an dieser Stelle; erst dann gehen Koordinaten und Name an Apple.</div>' +
-    '<div class="knopfreihe"><button type="button" data-action="einstellungen-seite" data-seite="orte">Abbrechen</button>' +
-    '<button type="button" class="primaer" data-action="ort-speichern">Speichern</button></div>' +
+    '<div class="knopfreihe"><button type="button" data-action="einstellungen-seite" data-seite="' + (rolle === "zwischenziel" ? "vorlage" : "orte") + '">Abbrechen</button>' +
+    '<button type="button" class="primaer" data-action="ort-speichern">' + (rolle === "zwischenziel" ? "Übernehmen" : "Speichern") + '</button></div>' +
     (o ? '<div class="knopfreihe"><button type="button" class="gefahr voll" data-action="ort-entfernen">' + (rolle === "wegpunkt" ? "Wegpunkt entfernen" : "Ort entfernen") + '</button></div>' : "")
   );
 }
@@ -817,10 +861,10 @@ function ortStandort() {
   }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
 }
 // Nach dem Speichern oder Entfernen zurück zu „Orte und Strecke“
-function ortFertig(text) {
+function ortFertig(text, optionen = {}) {
   ortssucheAbbrechen();
   unterseiteZeigen("orte");
-  meldung(text);
+  meldung(text, optionen);
   wetterBeiBedarf();
 }
 function ortSpeichern() {
@@ -831,24 +875,34 @@ function ortSpeichern() {
   if (!name) { alert("Bitte einen Namen für den Ort eingeben."); return; }
   const ort = { name, lat: koordinateSpeichern(lat), lon: koordinateSpeichern(lon) };
   const w = daten.einstellungen.wetter;
+  if (formOrt.rolle === "zwischenziel") {
+    letzteOrteMerken(ort);
+    zwischenzielUebernehmen(ort);
+    return;
+  }
+  let zuordnung = "";
   if (formOrt.rolle === "wegpunkt") {
-    if (formOrt.index !== null) w.wegpunkte[formOrt.index] = ort;
+    // Kennung (ab 6c): bleibt beim Ändern; ein neuer Wegpunkt bekommt eine neue
+    if (formOrt.index !== null) w.wegpunkte[formOrt.index] = Object.assign(ort, { id: w.wegpunkte[formOrt.index].id });
     else {
       if (w.wegpunkte.length >= MAX_WEGPUNKTE) { alert("Es sind höchstens " + MAX_WEGPUNKTE + " Wegpunkte möglich."); return; }
       // Neuer Wegpunkt vor dem Arbeitsort: Die letzte Teilstrecke wird geteilt, beide Teile zählen wie bisher
-      w.wegpunkte.push(ort);
+      w.wegpunkte.push(Object.assign(ort, { id: neueId() }));
+      const mitZiel = planVorlagen().filter(v => !istArbeit(v) && mitUnterbrechung(v.zeiten) && v.zwischenziel);
+      if (mitZiel.length) zuordnung = ". In " + mitZiel.map(v => "„" + v.name + "“").join(", ") + " liegt er nach dem Termin (in der Vorlage änderbar)";
       w.windTeilstrecken.splice(w.windTeilstrecken.length - 1, 0, w.windTeilstrecken[w.windTeilstrecken.length - 1]);
     }
   } else {
     if (formOrt.rolle === "weitererOrt") ort.aktiv = document.getElementById("o-aktiv").checked;
     w[formOrt.rolle] = ort;
   }
-  if (speichern()) { letzteOrteMerken(ort); ortFertig(formOrt.rolle === "wegpunkt" ? "Wegpunkt gespeichert" : "Ort gespeichert"); }
+  if (speichern()) { letzteOrteMerken(ort); ortFertig(formOrt.rolle === "wegpunkt" ? "Wegpunkt gespeichert" + zuordnung : "Ort gespeichert", zuordnung ? { dauer: 7000 } : {}); }
 }
 async function ortEntfernen() {
   const { rolle, index } = formOrt;
   const w = daten.einstellungen.wetter, o = ortVon(rolle, index);
   if (!o) return;
+  if (rolle === "zwischenziel") { zwischenzielUebernehmen(null); return; }
   const titel = rolle === "wegpunkt" ? wegpunktTitel(index) : ORT_TITEL[rolle];
   if (!await frage(titel + " „" + esc(o.name) + "“ wirklich entfernen?", "Entfernen", "Abbrechen", true)) return;
   if (rolle === "wegpunkt") {
@@ -1409,8 +1463,10 @@ function offeneRueckmeldungen(jetzt) {
       [["hin", "hinfahrt"], ["rueck", "rueckfahrt"]].forEach(([art, fahrt]) => {
         const fw = e.wetter[art], offen = rueckmeldungOffen.has(e.id + "|" + art);
         if (!fw || !fw.kleidung || (fw.rueckmeldung && !offen)) return;
-        const ende = e.datum === h && zeiten[fahrt].verschoben ? zeiten[fahrt].bisMs
-          : fw.bis ? zeitpunktAm(e.datum, minutenAus(fw.bis)) : fahrtZeitfenster(fahrt, e.datum).bisMs;
+        // Mit Unterbrechung (ab 6c) nach dem Ende von Teil 2
+        const bis = mitTeilen(fw).bis, verschoben = (zeiten[fahrt].teile || [zeiten[fahrt]]).some(t => t.verschoben);
+        const ende = e.datum === h && verschoben ? zeiten[fahrt].bisMs
+          : bis ? zeitpunktAm(e.datum, minutenAus(bis)) : fahrtZeitfenster(fahrt, e.datum).bisMs;
         if (ende <= jetzt) liste.push({ e, art, name: FAHRT_NAME[fahrt], fw, h, offen });
       });
     });
@@ -1474,7 +1530,7 @@ function rueckmeldungenSeitAenderung(k = daten.einstellungen.wetter.kleidung, w 
   const erg = {};
   const fuer = id => erg[id] || (erg[id] = Object.assign(leer(), { seit: letzteAenderung(id, k), regen: leer(), fahrten: [], vor5d: Object.assign(leer(), { regen: leer() }) }));
   daten.eintraege.forEach(e => e.wetter && [["hin", "hinfahrt"], ["rueck", "rueckfahrt"]].forEach(([art, fahrt]) => {
-    const f = e.wetter[art];
+    const f = mitTeilen(e.wetter[art]); // Rückfahrt mit Unterbrechung: eine Fahrt
     if (!f || !f.kleidung || !f.rueckmeldung) return;
     const z = fuer(f.kleidung);
     const zaehle = x => { x.anzahl++; x[f.rueckmeldung]++; if (f.regenkleidung) { x.regen.anzahl++; x.regen[f.rueckmeldung]++; } };
