@@ -133,6 +133,7 @@ function leereDaten() {
     eintraege: [],
     abwesenheiten: [],
     zusatzFahrtage: [],
+    tagesplaene: [],
     wartungsarten: standardWartungsarten(),
     auftraege: [],
     maengel: []
@@ -329,8 +330,21 @@ const MIGRATIONEN = {
     if (d.zusatzFahrtage === undefined) d.zusatzFahrtage = [];
     if (istObjekt(alt.einstellungen)) d.einstellungen = Object.assign({ rueckgaengigSekunden: 12 }, alt.einstellungen);
     return d;
+  },
+  // Version 15 → 16 (Release 6b): Zeiten je Vorlage (N8, alle „wie Arbeit“) und
+  // Tagespläne (leere Liste). Alles andere bleibt. Eine in 6a verschobene Abfahrt
+  // von heute liegt nicht in den Daten; sie übernimmt der Start (verschiebungUebernehmen).
+  15: alt => {
+    const d = Object.assign({}, alt, { version: 16 });
+    if (Array.isArray(alt.vorlagen)) d.vorlagen = alt.vorlagen.map(v => istObjekt(v) ? Object.assign({ zeiten: zeitenWieArbeit() }, v) : v);
+    if (d.tagesplaene === undefined) d.tagesplaene = [];
+    return d;
   }
 };
+
+// Zeiten einer Vorlage ab Version 16: je Fahrt null („wie Arbeit“) oder eine Liste
+// von Teilen { abfahrt, dauer } (in 6b immer genau einer)
+function zeitenWieArbeit() { return { hinfahrt: null, rueckfahrt: null }; }
 
 // Bereiche der Rückmeldung ab Version 14: aus der Liste von Version 13 ein Objekt mit
 // dem bisherigen Urteil je Bereich. Ungültiges bleibt, wie es ist (die Prüfung meldet es).
@@ -628,7 +642,7 @@ function wetterPruefen(w, fehler) {
     const abfahrt = f.abfahrt === undefined ? s.abfahrt : f.abfahrt;
     if (!istUhrzeit(abfahrt)) fehler(wo + ": abfahrt muss eine Uhrzeit im Format HH:MM sein (ohne übliche Abfahrt: abfahrtAn false).");
     const dauer = f.dauer === undefined ? s.dauer : f.dauer;
-    if (!(Number.isInteger(dauer) && dauer >= 5 && dauer <= 240)) fehler(wo + ": dauer muss eine ganze Zahl von 5 bis 240 (Minuten) sein.");
+    if (!(Number.isInteger(dauer) && dauer >= FAHRTDAUER_MIN && dauer <= FAHRTDAUER_MAX)) fehler(wo + ": dauer muss eine ganze Zahl von " + FAHRTDAUER_MIN + " bis " + FAHRTDAUER_MAX + " (Minuten) sein.");
     return { von, bis, abfahrtAn, abfahrt, dauer };
   };
 
@@ -855,6 +869,44 @@ function eintragWetterPruefen(ew, wo, fehler) {
   return { quelle: ew.quelle, stand: ew.stand, hin: fahrt(ew.hin, "hin"), rueck: fahrt(ew.rueck, "rueck") };
 }
 
+// Eigene Zeit einer Fahrt (ab Version 16, Vorlage oder Tagesplan): eine Liste mit
+// genau einem Teil { abfahrt, dauer }, Ende vor Mitternacht; null = wie Arbeit.
+// Ob Hin- und Rückfahrt zueinander passen, hängt von anderen Angaben ab und ist
+// deshalb nie ein Fehler der Daten (dann gilt Arbeit, siehe js/tagesplan.js).
+function eigeneZeitPruefen(teile, wo, fehler) {
+  if (teile === undefined || teile === null) return null;
+  if (!Array.isArray(teile) || teile.length !== 1) fehler(wo + ": muss null (wie Arbeit) oder eine Liste mit genau einem Teil { abfahrt, dauer } sein.");
+  const t = teile[0];
+  if (!istObjekt(t) || !istUhrzeit(t.abfahrt)) fehler(wo + ": abfahrt muss eine Uhrzeit im Format HH:MM sein.");
+  if (!(Number.isInteger(t.dauer) && t.dauer >= FAHRTDAUER_MIN && t.dauer <= FAHRTDAUER_MAX)) {
+    fehler(wo + ": dauer muss eine ganze Zahl von " + FAHRTDAUER_MIN + " bis " + FAHRTDAUER_MAX + " (Minuten) sein.");
+  }
+  if (minutenAus(t.abfahrt) + t.dauer >= 24 * 60) fehler(wo + ": Die Fahrt muss vor Mitternacht enden.");
+  return [{ abfahrt: t.abfahrt, dauer: t.dauer }];
+}
+function zeitenPruefen(z, wo, fehler) {
+  if (z === undefined || z === null) return zeitenWieArbeit();
+  if (!istObjekt(z)) fehler(wo + ": zeiten muss ein Objekt { hinfahrt, rueckfahrt } sein.");
+  return { hinfahrt: eigeneZeitPruefen(z.hinfahrt, wo + ", Hinfahrt", fehler), rueckfahrt: eigeneZeitPruefen(z.rueckfahrt, wo + ", Rückfahrt", fehler) };
+}
+// Ein Tagesplan (ab Version 16). Eine verschobene Abfahrt wird nur auf eine Uhrzeit
+// oder null geprüft und eine Vorlage nur auf eine Kennung: Ob die Vorlage (noch) da
+// ist und die Zeiten passen, entscheidet erst die Anzeige.
+function tagesplanPruefen(p, wo, fehler) {
+  if (!istGueltigesDatum(p.datum)) fehler(wo + ": Datum ist ungültig (Format JJJJ-MM-TT).");
+  wo = "Tagesplan für den " + datumText(p.datum);
+  if (!PLAN_ARTEN.includes(p.art)) fehler(wo + ": art muss „arbeit“, „vorlage“ oder „andere“ sein.");
+  if (p.art === "vorlage" && (typeof p.vorlageId !== "string" || !p.vorlageId)) fehler(wo + ": vorlageId muss die id einer Vorlage sein.");
+  const zeiten = p.art === "andere" ? zeitenPruefen(p.zeiten, wo, fehler) : null;
+  if (zeiten && FAHRTARTEN.some(art => !zeiten[art])) fehler(wo + ": „andere“ braucht zeiten für Hin- und Rückfahrt.");
+  const vs = p.verschoben ?? {};
+  if (!istObjekt(vs) || FAHRTARTEN.some(art => (vs[art] ?? null) !== null && !istUhrzeit(vs[art]))) {
+    fehler(wo + ": verschoben muss ein Objekt { hinfahrt, rueckfahrt } mit Uhrzeiten im Format HH:MM oder null sein.");
+  }
+  return { datum: p.datum, art: p.art, vorlageId: p.art === "vorlage" ? p.vorlageId : null, zeiten,
+    verschoben: { hinfahrt: vs.hinfahrt ?? null, rueckfahrt: vs.rueckfahrt ?? null } };
+}
+
 // Prüft die Daten vollständig und gibt eine bereinigte Kopie zurück.
 // Bei einem Fehler wird eine verständliche Meldung geworfen.
 function pruefen(d) {
@@ -937,7 +989,9 @@ function pruefen(d) {
     const wo = "Vorlage Nr. " + (i + 1);
     if (!istText(v.name) || !v.name.trim()) fehler(wo + ": Name fehlt.");
     if (!istZahl(v.km)) fehler(wo + " („" + v.name + "“): km muss eine Zahl ≥ 0 sein.");
-    return { id: istText(v.id) && v.id ? v.id : neueId(), name: v.name.trim(), km: runden(v.km), arbeitsweg: jaNein(v.arbeitsweg, wo + " (arbeitsweg)") };
+    // Ab Version 16: Zeiten für Hin- und Rückfahrt, nur mit Merkmal „Arbeitsweg“
+    const arbeitsweg = jaNein(v.arbeitsweg, wo + " (arbeitsweg)"), zeiten = zeitenPruefen(v.zeiten, wo + " („" + v.name.trim() + "“)", fehler);
+    return { id: istText(v.id) && v.id ? v.id : neueId(), name: v.name.trim(), km: runden(v.km), arbeitsweg, zeiten: arbeitsweg ? zeiten : zeitenWieArbeit() };
   });
 
   // Einträge
@@ -992,6 +1046,10 @@ function pruefen(d) {
     return z;
   }).sort();
   erg.zusatzFahrtage.forEach((z, i) => { if (erg.zusatzFahrtage[i - 1] === z) fehler("Der zusätzliche Fahrtag " + datumText(z) + " kommt doppelt vor."); });
+
+  // Tagespläne (ab Version 16): je Datum höchstens einer; gespeichert aufsteigend sortiert
+  erg.tagesplaene = objekte(d.tagesplaene, "tagesplaene").map((p, i) => tagesplanPruefen(p, "Tagesplan Nr. " + (i + 1), fehler)).sort((a, b) => a.datum.localeCompare(b.datum));
+  erg.tagesplaene.forEach((p, i) => { if (i && erg.tagesplaene[i - 1].datum === p.datum) fehler("Für den " + datumText(p.datum) + " gibt es mehr als einen Tagesplan."); });
 
   // Wartungsarten: Aufträge (mit Zeitfenster, Intervall, einmalig oder ohne
   // Fälligkeit) und Aufgaben (Intervall, Bauteil, Standard-Zuordnung)

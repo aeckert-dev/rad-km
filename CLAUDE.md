@@ -23,8 +23,9 @@ sind immer erfunden.
   verändern; Prüfungen und Datensicherung lesen nur. Die App ändert auch nie
   selbst Kleidungsstufen (Rückmeldungen ergeben nur Hinweise). Hilfsspeicher
   außerhalb der Daten (nicht in der Sicherung): `radkm-wetter`,
-  `radkm-wartungsarten-pruefen`, `radkm-letzte-orte`, `radkm-heute-abfahrt`
-  (verschobene Abfahrt von heute, gilt nur an diesem Tag).
+  `radkm-wartungsarten-pruefen`, `radkm-letzte-orte`. `radkm-heute-abfahrt` (5e bis
+  6a) wird beim Start nur noch einmal in den Tagesplan übernommen und gelöscht
+  (`verschiebungUebernehmen`).
 - Die gefühlte Temperatur von Open-Meteo heißt in der Oberfläche „im Stehen“
   (seit 5g, B19; neben „beim Fahren“, in Wertezeile, Tageswerten, Umschalter,
   Protokoll); „gefühlt“ nur in der Erklärung zu anderen Wetter-Apps. Datenfelder
@@ -51,7 +52,23 @@ sind immer erfunden.
   (ohne Abwesenheit und „Keine Fahrt“), `zaehltAlsFahrtag`. „zusätzlich“ nur über
   `istZusatzFahrtag` (Wochentag selbst kein Fahrtag). Serie: ein zusätzlicher
   Fahrtag verlängert sie mit Fahrt und beendet sie ohne Fahrt nicht.
-- Verschobene Abfahrt (B21, 5i): „Abfahrt heute ändern …“ nur über die Tasten
+- Tagesplan (N8, 6b): Die Zeiten eines Datums liefert nur `fahrtZeitenAm`
+  (eingetragene Vorlage, sonst `tagesplaene`, sonst Einstellungen, dazu die
+  Verschiebung); nie direkt `einstellungen.wetter.hinfahrt/rueckfahrt` nehmen.
+  Ausnahmen: „vorläufig“, „Auch heute fahren“ (`fahrtEndeEinstellungen`) und die
+  Fahrgeschwindigkeit. „Arbeit“ = erste Vorlage mit Arbeitsweg
+  (`arbeitswegVorlage`), ohne Verschiebung ohne gespeicherten Plan. Was von Vorlagen
+  oder Einstellungen abhängt (Vorlage fehlt, Zeiten oder Verschiebung passen nicht),
+  ist nie ein Fehler in `pruefen()`: Es bleibt gespeichert, gilt nicht, und der
+  Tagesplan nennt den Grund. Zeiten je Fahrt sind eine Liste von Teilen (in 6b genau
+  einer; Unterbrechung ab 6c). Ohne Auswahl bleibt die Ausgabe wie in 6a
+  (`tests/ausgabe-6a.json`); ändert ein späteres Release sie bewusst, den Vergleich
+  anpassen.
+- Eintragen bei anderem Plan (N8, 6b): Hat die Fahrt begonnen, kommen nur
+  `WETTERWERTE_FAHRT` aus der eingetragenen Zeit, die Empfehlung aus dem Plan
+  (`eintragWetterSetzen`, sinngemäß B22).
+- Verschobene Abfahrt (B21, 5i; ab 6b im Tagesplan, auch für den nächsten
+  Fahrtag, ein Mechanismus): „Abfahrt … ändern …“ nur über die Tasten
   `ABFAHRT_SCHRITTE` (kumulativ, keine freie Eingabe); Grenzen über
   `abfahrtMinutenPruefen`/`abweichungPruefen`, eine Taste über der Grenze ist
   `disabled` mit Grund per `aria-describedby`. „Neu berechnen“ eines
@@ -99,18 +116,20 @@ sind immer erfunden.
 | `js/wartung-ansicht.js` | Reiter Wartung (Aktuell \| Verlauf), Wartungsarten-Liste, Aufträge, Termin mit Vorlaufzeit, Kalender (Knopf in der Karte, Fenster, veralteter Eintrag), Abschluss, Aufgaben, Mängel, Wartungsarten, Prüfbildschirm |
 | `js/wetter.js` | Wetter-Logik: Abruf (Strecke + aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel (`fahrtBewerten`, `ampelGruende`, `ampelErgebnis`, `ampelGespeichert`), Zeitleiste (`zeitachse`, `zeitleisteBalken`, `feldDetail`), Kleidung (`stufenGrundlage`), Wind (Pfeilrichtung/-farbe, `windZeile`, `windGespeichert`), Sonnenauf-/untergang, Abfahrt, `wetterAnsicht` (nächster Fahrtag, heute, weiterer Ort), Wetter je Eintrag mit Zeitfenster (`WETTERWERTE_FAHRT`), Rückblick (`rueckblickUebernehmen`, `gespeicherteZeiten`) |
 | `js/abwesenheit.js` | Abwesenheit: `abwesenheitAm`, `abwesendAm` (Einträge gehen vor), Hinweis „Urlaub bis …“ (`abwesenheitVorFahrtag`), Abschnitt in Fahrten → Einträge, Formular (Überschneidung), Löschen, `abwesendeFahrtage` (Statistik) |
-| `js/fahrtag.js` | Zentrale Regel `istFahrtag`/`istZusatzFahrtag`, zusätzliche Fahrtage (`zusatzAngebote`, `zusatzGeplant`, `zusatzHinzufuegen`, `zusatzZuruecknehmen`), nächster Fahrtag (`naechsterFahrtag`, „vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, Abwesenheit), Auswahl im Reiter Wetter (`wetterAuswahl`, 2-Stunden-Regel), „Abfahrt heute ändern“ (`fahrtZeitfenster`, `abweichungPruefen`, `abfahrtMinutenPruefen`, `abweichungText`, `ABFAHRT_SCHRITTE`, `abweichungFuer`, Hilfsspeicher `radkm-heute-abfahrt`, `fahrtEnde`) |
+| `js/fahrtag.js` | Zentrale Regel `istFahrtag`/`istZusatzFahrtag`, zusätzliche Fahrtage (`zusatzAngebote`, `zusatzGeplant`, `zusatzHinzufuegen`, `zusatzZuruecknehmen`), nächster Fahrtag (`naechsterFahrtag`, „vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, Abwesenheit), Auswahl im Reiter Wetter (`wetterAuswahl`, 2-Stunden-Regel), Grenzen einer Verschiebung (`fahrtZeitfenster`, `abweichungPruefen`, `abfahrtMinutenPruefen`, `verschiebungenPruefen`, `abweichungText`, `ABFAHRT_SCHRITTE`), `fahrtEndeEinstellungen` |
+| `js/tagesplan.js` | Tagesplan (N8): Zeiten je Vorlage (`vorlageZeiten`, `fahrzeitenAus`, `eigeneZeitLesen`), Plan je Datum (`tagesplanAm`, `tagesplanSetzen`, `planWirksam`, `andererPlan`), zentrale Funktion `fahrtZeitenAm`, `geplantesEndeMin`, `planMitVerschiebung`, `verschiebungUebernehmen`, Auswahl „Geplant:“ (`tagesplanHtml`, `planWaehlen`, „Andere“ `planZeitGeaendert`, `planFelderBehalten`) |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom, Wind auf 1,5 m, Fahrgeschwindigkeit, `fahrtGefuehlt` (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten/Kartenlinks lesen (`ortAusText`), Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag (DWD-Gemeinde) |
-| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappt „vorbei ›“, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, `eintragWetterNachVerschiebung`, Link zum gespeicherten Wetter, zusätzliche Fahrtage `zusatzFahrtageHtml`), Zeitleiste (`abfahrtHtml`, `zeitachseHtml`, `zeitbalkenHtml`, `zeitleisteFeld`), Kachel, Windpfeile, „gefühlt · beim Fahren“, Wetter-Einstellungen (Hauptseite; Unterseiten Orte und Strecke, Ort-Formular, Kleidung mit Umschalter/Fahrgeschwindigkeit/Plausibilität im Testmodus, Stufe/Regenzusatz, Änderungen, Ampel-Grenzen), Rückmeldung je Körperbereich („✓ Alles passte“, Felder zyklisch, `gesamtText`, Kommentar, `rueckmeldungOffen` bis „Fertig“/Reiterwechsel), Änderungsprotokoll, Zählung ab der letzten Änderung (`seitTitel`/`seitText`, mit „gemischt“), Hinweise zur Stufe und je Bereich (`kleidungHinweise`), „Wo“ je Stufe mit „passte“, letzte Kommentare, „im Stehen · beim Fahren“ |
+| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappt „vorbei ›“, „Abfahrt … ändern …“ als Fenster von unten mit vier Tasten, `eintragWetterNachVerschiebung`, Link zum gespeicherten Wetter, zusätzliche Fahrtage `zusatzFahrtageHtml`), Zeitleiste (`abfahrtHtml`, `zeitachseHtml`, `zeitbalkenHtml`, `zeitleisteFeld`), Kachel, Windpfeile, „gefühlt · beim Fahren“, Wetter-Einstellungen (Hauptseite; Unterseiten Orte und Strecke, Ort-Formular, Kleidung mit Umschalter/Fahrgeschwindigkeit/Plausibilität im Testmodus, Stufe/Regenzusatz, Änderungen, Ampel-Grenzen), Rückmeldung je Körperbereich („✓ Alles passte“, Felder zyklisch, `gesamtText`, Kommentar, `rueckmeldungOffen` bis „Fertig“/Reiterwechsel), Änderungsprotokoll, Zählung ab der letzten Änderung (`seitTitel`/`seitText`, mit „gemischt“), Hinweise zur Stufe und je Bereich (`kleidungHinweise`), „Wo“ je Stufe mit „passte“, letzte Kommentare, „im Stehen · beim Fahren“ |
 | `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (Fahrten → Einträge), Eintragsansicht (`eintragWetterHtml`, `eintragFahrtHtml` wie die Fahrt-Karte), Eintragsformular, Prognosefenster |
-| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage, Bedienung (`bedienungBereich`) |
+| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen (mit Zeiten), Fahrtage, Bedienung (`bedienungBereich`) |
 | `js/sicherung.js` | Export, Prüfung, Vergleich, Import |
 | `js/oberflaeche.js` | Fenster, Rückfrage, Meldung, Rückgängig, `zeichnen()`, Reiter, Unterseiten (`unterseiteZeigen`), Umschalter, Wege, Verankern der Reiterleiste |
 | `js/bedienung.js` | `AKTIONEN`: Zuordnung von `data-action`/`data-change` zu Funktionen |
 | `js/start.js` | Service Worker anmelden, „Neue Version verfügbar“, Start |
 | `sw.js` | Service Worker: vollständiger Satz aller Dateien offline, Update erst nach „Neu laden“ |
 | `tests/test.html` | Testseite (lädt `index.html?test` unsichtbar); Testdateien `tests/daten-v*.json`, `tests/wetter-*.json` (u. a. `wetter-gefuehlt.json`, stimmig nach der Formel von Open-Meteo; Zeitstempel aus Europe/Berlin, außerhalb Berlins per `aufGeraetezeit` auf dieselbe Uhrzeit in Gerätezeit gesetzt, `fxRoh` unverändert). Zeitabhängiges immer mit eingespeistem `jetzt` testen |
+| `tests/ausgabe-szenarien.js`, `tests/ausgabe-6a.json` | Szenarien und aufgezeichnete Ausgabe von 6a für „ohne Auswahl wie bisher“; neu erzeugen mit `tests/ausgabe-6a-erzeugen.js` (nur bei geänderten Szenarien) |
 | `tests/zeitzonen-test.js` | Testseite headless in Europe/Berlin, UTC, America/New_York, Asia/Tokyo, je hell und dunkel |
 | `tests/offline-update-test.js` | Offline-Start und neue Versionen mit Playwright |
 

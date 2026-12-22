@@ -38,12 +38,15 @@ function bildUebersicht() {
   const abwHeute = !eHeute && abwesenheitAm(h);
   if (abwHeute) html += '<div class="hinweis info">' + abwesenheitSymbol(abwHeute) + ' Heute: ' + esc(abwesenheitName(abwHeute)) +
     (abwHeute.bis > h ? ' (bis ' + esc(tagKurz(abwHeute.bis, h)) + ')' : "") + '</div>';
+  // Ab 6b: Ist für heute nicht Arbeit geplant, ist die Taste der geplanten Vorlage
+  // (bei „Andere“ die Taste „Andere km“) mit „geplant“ gekennzeichnet
+  const plan = andererPlan(h), marke = ' · <span class="geplant">geplant</span>';
   html += '<div class="schnell">';
   daten.vorlagen.forEach(v => {
     html += '<button type="button" class="primaer" data-action="vorlage-erfassen" data-id="' + v.id + '">' +
-      '<span>' + esc(v.name) + '</span><span class="km">' + kmText(v.km) + ' km</span></button>';
+      '<span>' + esc(v.name) + '</span><span class="km">' + kmText(v.km) + ' km' + (plan && plan.vorlage === v ? marke : "") + '</span></button>';
   });
-  html += '<button type="button" data-action="eintrag-neu"><span>Andere km</span><span class="km">frei eingeben</span></button>';
+  html += '<button type="button" data-action="eintrag-neu"><span>Andere km</span><span class="km">frei eingeben' + (plan && plan.art === "andere" ? marke : "") + '</span></button>';
   html += '</div>';
   if (!daten.vorlagen.length) {
     html += '<p class="klein">Tipp: Lege unter „Einstellungen → Vorlagen“ deine Standard-Strecken an, dann erfasst du einen Tag mit zwei Klicks.</p>' +
@@ -99,7 +102,7 @@ function bildUebersicht() {
 function eintraegeListe(h) {
   return '<h2 style="margin-top:12px">Einträge <span class="klein">(' + daten.eintraege.length + ')</span></h2><div class="liste">' +
     (daten.eintraege.length ? "" : '<div class="leer">Noch keine Einträge.</div>') + zeilenHtml(gruppieren(daten.eintraege, h), 0) + '</div>' +
-    '<div class="knopfreihe"><button type="button" class="primaer" data-action="eintrag-neu">+ Eintrag</button></div>';
+    '<div class="knopfreihe"><button type="button" class="primaer" data-action="eintrag-neu-geplant">+ Eintrag</button></div>';
 }
 
 // Eingestellte Fahrtage der letzten 14 Tage (und ab der eingestellten Uhrzeit
@@ -326,16 +329,26 @@ function eintragFahrtHtml(e, art) {
 }
 
 // Zustand des gerade geöffneten Eintrags-Formulars
-let formEintrag = null; // { id | null, typ, ursprungsDatum }
+let formEintrag = null; // { id | null, typ, ursprungsDatum, alteVorlage, vorgabe }
 
+// Vorauswahl nach dem Tagesplan (ab 6b), nur bei einem anderen Plan als Arbeit: die
+// geplante Vorlage, bei „Andere“ keine Vorlage mit angehaktem Arbeitsweg und leeren
+// Kilometern. Sonst bleibt das Formular leer.
+function eintragVorgabe(datum) {
+  const p = istGueltigesDatum(datum) ? andererPlan(datum) : null, v = p && p.vorlage;
+  return { vorlageId: v ? v.id : "", vorlage: v ? v.name : null, km: v ? v.km : null, arbeitsweg: !!p, geplant: p ? p.name : null };
+}
 // Neuer Eintrag. Gibt es für das Datum schon einen Eintrag, wird dieser angezeigt.
+// "nachPlan": ohne bestimmte Vorlage geöffnet, also mit der Vorauswahl nach dem Plan
 function eintragNeu(vorgabe) {
   const datum = vorgabe.datum || heute();
   const vorhanden = eintragAm(datum);
   if (vorhanden) {
     eintragAnsicht(vorhanden.id, "Für den " + datumText(datum) + " gibt es bereits einen Eintrag. Mit „Ändern“ kannst du ihn bearbeiten.");
   } else {
-    eintragsFormular({ id: null, datum, km: vorgabe.km ?? null, vorlage: vorgabe.vorlage || null, notiz: "", typ: "tag", arbeitsweg: !!vorgabe.arbeitsweg }, "");
+    const v = vorgabe.nachPlan ? eintragVorgabe(datum) : vorgabe;
+    eintragsFormular({ id: null, datum, km: v.km ?? null, vorlage: v.vorlage || null, notiz: "", typ: "tag", arbeitsweg: !!v.arbeitsweg }, "");
+    if (vorgabe.nachPlan) eintragVorgabeSetzen(v);
   }
 }
 
@@ -364,6 +377,7 @@ function eintragsFormular(e, hinweis) {
     '<div class="feldhinweis warn" id="f-datum-hinweis"></div>' +
     '<label for="f-vorlage">Vorlage (optional)</label>' +
     '<select id="f-vorlage" data-change="eintrag-vorlage">' + optionen + '</select>' +
+    '<div class="feldhinweis" id="f-plan"></div>' +
     (e.typ === "tag" ? '<label class="haken"><input type="checkbox" id="f-arbeitsweg"' + (e.arbeitsweg ? " checked" : "") + '>' +
       '<span>Arbeitsweg <span class="klein">(Fahrt zur Arbeit)</span><br><span class="klein">Die App speichert dann das Wetter der Hin- und Rückfahrt mit, ' +
       'soweit die Vorhersage für Wohn- und Arbeitsort vorliegt.</span></span></label>' : "") +
@@ -379,6 +393,20 @@ function eintragsFormular(e, hinweis) {
     (e.id ? '<div class="knopfreihe"><button type="button" class="gefahr voll" data-action="eintrag-loeschen" data-id="' + e.id + '">Eintrag löschen</button></div>' : "")
   );
   datumHinweis();
+}
+
+// Vorauswahl in die Felder schreiben und merken, um spätere Eingaben zu erkennen
+function eintragVorgabeSetzen(v) {
+  formEintrag.vorgabe = v;
+  document.getElementById("f-vorlage").value = v.vorlageId;
+  document.getElementById("f-arbeitsweg").checked = v.arbeitsweg;
+  document.getElementById("f-km").value = kmFeld(v.km);
+  document.getElementById("f-plan").textContent = v.geplant ? "Vorausgewählt nach dem Tagesplan: " + v.geplant : "";
+}
+// Stehen Vorlage, Arbeitsweg und Kilometer noch wie vorausgewählt?
+function eintragVorgabeUnveraendert() {
+  const v = formEintrag.vorgabe;
+  return !!v && wert("f-vorlage") === v.vorlageId && document.getElementById("f-arbeitsweg").checked === v.arbeitsweg && wert("f-km") === kmFeld(v.km);
 }
 
 function datumHinweis() {
@@ -397,6 +425,8 @@ function eintragDatumGeaendert() {
     eintragsFormular(vorhanden, "Für den " + datumText(d) + " gibt es bereits einen Eintrag. Du kannst ihn hier bearbeiten.");
     return;
   }
+  // Ab 6b: Vorauswahl für das neue Datum, solange nichts von Hand geändert ist
+  if (eintragVorgabeUnveraendert()) eintragVorgabeSetzen(eintragVorgabe(d));
   datumHinweis();
 }
 
@@ -453,7 +483,10 @@ async function eintragSpeichern() {
     fensterSchliessen();
     zeichnen();
     const e = eintragAm(datum);
-    meldung("Gespeichert: " + kmText(km) + " km" + (e && e.wetter ? ", mit Wetter" : ""));
+    // Ab 6b: Passt eine verschobene Abfahrt nicht zur eingetragenen Vorlage, gelten deren Zeiten ohne sie
+    const z = fahrtZeitenAm(datum), ohne = !formEintrag.id && z.eingetragen && !z.plan.rueckfall ? FAHRTARTEN.filter(art => z.unwirksam[art]) : [];
+    meldung("Gespeichert: " + kmText(km) + " km" + (e && e.wetter ? ", mit Wetter" : "") +
+      (ohne.length ? ". Die verschobene Abfahrt passt nicht zu „" + z.eingetragen.name + "“ und gilt nicht (" + ohne.map(art => FAHRT_NAME[art]).join(", ") + ")" : ""), ohne.length ? { dauer: 6000 } : {});
   }
 }
 

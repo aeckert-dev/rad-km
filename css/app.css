@@ -358,6 +358,21 @@ button.link { background: transparent; color: var(--akzent); padding: 0 2px; min
 .zusatz-zeile .nowrap { white-space: nowrap; }
 .zusatz-zeile button.link { font-size: 15px; min-height: 44px; }
 .rueckmeldung label { margin-top: 4px; }
+/* Tagesplan (ab 6b, N8): „Geplant:“ mit Auswahl unter der Überschrift des Fahrtags, bei „Andere“ je Fahrt Abfahrt und Dauer */
+.plan { margin: 4px 0 10px; }
+.plan-zeile { display: flex; align-items: center; gap: 10px; }
+.plan-zeile label { margin: 0; flex: none; }
+.plan-zeile select { flex: 1; min-width: 0; text-overflow: ellipsis; }
+.plan-fahrt { display: grid; grid-template-columns: 84px minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; align-items: end; margin-top: 8px; }
+.plan-fahrt .plan-name { min-height: 48px; display: flex; align-items: center; font-weight: 600; }
+.plan-fahrt label, .v-zeit label { margin: 0 0 2px; }
+.plan-hinweis { margin-top: 6px; font-size: 15px; }
+.plan-hinweis .nowrap { white-space: nowrap; }
+.plan-hinweis button.link { font-size: 15px; min-height: 44px; }
+input[aria-invalid="true"] { border-color: var(--orange); }
+.v-zeit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.v-zeit[hidden] { display: none; }
+.schnell .geplant { font-weight: 700; white-space: nowrap; }
 /* Nur für VoiceOver (Ansage nach einem Tipp) */
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .kommentare { margin: 4px 0 8px; padding-left: 18px; }

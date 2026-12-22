@@ -12,7 +12,8 @@ function minutenJetzt(d = new Date()) { return d.getHours() * 60 + d.getMinutes(
 // Fahrtage der letzten 14 Tage (eingestellte und, ab 6a, zusätzliche; bis gestern)
 // ohne Eintrag, ab dem Startdatum; der heutige Tag ab der Uhrzeit "hinweisHeuteAb" (Standard 18:00),
 // wenn der Schalter "Hinweis schon am selben Tag" (hinweisHeuteAn) an ist (bei
-// einer verschobenen Abfahrt frühestens nach dem Ende der verschobenen Fahrt).
+// einer verschobenen Abfahrt und, ab 6b, einem anderen Tagesplan als Arbeit
+// frühestens nach dem geplanten Ende).
 // "minuten" ist die Uhrzeit am Stichtag; ohne Angabe die aktuelle, wenn der
 // Stichtag heute ist, sonst 0:00. Ein Eintrag mit 0 km ("keine Fahrt") und eine
 // Wochensumme in derselben Woche gelten als erfasst, ab 5g auch eine Abwesenheit.
@@ -21,9 +22,9 @@ function fehlendeFahrtage(h = heute(), minuten = h === heute() ? minutenJetzt() 
   if (!f) return [];
   const wochen = new Set(daten.eintraege.filter(e => e.typ === "woche").map(e => montagDerWoche(e.datum)));
   const es = daten.einstellungen;
-  // Ab 5e: Ist heute eine Abfahrt verschoben („Abfahrt heute ändern“), erscheint der
-  // Hinweis für heute frühestens nach dem Ende der verschobenen Fahrt
-  const ende = verschobenesEndeMin(h);
+  // Ist heute eine Abfahrt verschoben (ab 5e) oder nicht Arbeit geplant (ab 6b),
+  // erscheint der Hinweis für heute frühestens nach dem geplanten Ende
+  const ende = geplantesEndeMin(h);
   const ab = Math.max(minutenAus(es.hinweisHeuteAb), ende ?? 0);
   const bis = es.hinweisHeuteAn && minuten >= ab ? h : plusTage(h, -1);
   const tage = [];
@@ -212,7 +213,8 @@ async function wetterNachtragen(jetzt = Date.now()) {
   const n = liste.length;
   const zeitraum = (von, bis) => von === bis ? datumText(von) : datumText(von) + "–" + datumText(bis);
   // Datum je Eintrag jetzt merken: wird ein Eintrag während des Abrufs geändert, bleibt er, wie er ist
-  // … und ab 5e das gespeicherte Zeitfenster jeder Fahrt (z. B. nach „Abfahrt heute ändern“); vor 5e gelten die Einstellungen
+  // … und das Zeitfenster jeder Fahrt: ab 5e das gespeicherte, bei Wetter von vor 5e die
+  // Einstellungen, ohne Wetter (ab 6b) die eingetragene Vorlage bzw. der Tagesplan
   const plan = rueckblickAbschnitte(liste).map(ab => ({ von: ab.von, bis: ab.bis, eintraege: ab.eintraege.map(e => ({ id: e.id, datum: e.datum, zeiten: gespeicherteZeiten(e) })) }));
   if (!await frage("Für " + (n === 1 ? "1 Fahrtag" : n + " Fahrtage") + " zur Arbeit (" + zeitraum(liste[0].datum, liste[n - 1].datum) + ") " +
     "das Wetter aus dem Rückblick holen?<br><br>Dazu gehen die gerundeten Koordinaten von Wohn- und Arbeitsort" + (orte.length > 2 ? " und der Wegpunkte" : "") + " an Open-Meteo. " +

@@ -35,8 +35,11 @@ const AKTIONEN = {
     const v = daten.vorlagen.find(v => v.id === el.dataset.id);
     eintragNeu({ datum: heute(), km: v.km, vorlage: v.name, arbeitsweg: v.arbeitsweg });
   },
-  "eintrag-neu": () => eintragNeu({ datum: heute() }),
-  "nachtragen": el => eintragNeu({ datum: el.dataset.datum }),
+  // „Andere km“: leer; ist heute „Andere“ geplant, mit angehaktem Arbeitsweg
+  "eintrag-neu": () => { const p = andererPlan(heute()); eintragNeu({ datum: heute(), arbeitsweg: !!p && p.art === "andere" }); },
+  // „+ Eintrag“ und „Nachtragen“: mit der geplanten Vorlage des Datums (ab 6b)
+  "eintrag-neu-geplant": () => eintragNeu({ datum: heute(), nachPlan: true }),
+  "nachtragen": el => eintragNeu({ datum: el.dataset.datum, nachPlan: true }),
   "keine-fahrt": el => keineFahrt(el.dataset.datum),
   "eintrag-ansehen": el => eintragAnsicht(el.dataset.id),
   "eintrag-aendern": el => eintragsFormular(daten.eintraege.find(e => e.id === el.dataset.id), ""),
@@ -131,11 +134,13 @@ const AKTIONEN = {
   "wetter-aktualisieren": () => wetterAktualisieren(true),
   "wetter-wahl": el => wetterWahlSetzen(el.dataset.wert),
   "fahrt-aufklappen": el => fahrtAufklappen(el.dataset.schluessel),
-  "abfahrt-aendern": el => abfahrtFormular(el.dataset.art),
+  "abfahrt-aendern": el => abfahrtFormular(el.dataset.art, Date.now(), el.dataset.datum),
   "abfahrt-schritt": el => abfahrtSchritt(Number(el.dataset.min)),
   "abfahrt-wie-plan": () => abfahrtWiePlan(),
   "abfahrt-uebernehmen": () => abfahrtUebernehmen(),
-  "abfahrt-zuruecksetzen": el => abfahrtZuruecksetzen(el.dataset.art),
+  "abfahrt-zuruecksetzen": el => abfahrtZuruecksetzen(el.dataset.art, Date.now(), el.dataset.datum),
+  "plan-zuruecksetzen": el => planZuruecksetzen(el.dataset.datum),
+  "vorlage-zu-fahrzeiten": () => { fensterSchliessen(); AKTIONEN["einstellungen-seite"]({ dataset: { anker: "e-wetter" } }); },
   "ampel-bearbeiten": () => ampelFormular(),
   "ampel-standard": () => ampelStandard(),
   "kleidung-bearbeiten": () => kleidungFormular(),
@@ -179,6 +184,9 @@ const AKTIONEN = {
 const AENDERUNGEN = {
   "eintrag-datum": () => eintragDatumGeaendert(),
   "eintrag-vorlage": () => eintragVorlageGeaendert(),
+  "plan-wahl": el => planWaehlen(el.value, el.closest("#tagesplan").dataset.datum),
+  "plan-zeit": el => planZeitGeaendert(el),
+  "vorlage-zeiten": () => vorlageZeitenZeigen(),
   "protokoll-datum": () => protokollDatumGeaendert(),
   "mangel-status": () => mangelStatusGeaendert(),
   "art-fenster": () => artFensterGeaendert(),

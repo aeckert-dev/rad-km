@@ -16,13 +16,14 @@ const EXPORT_SCHLUESSEL = TESTMODUS ? "radkm-test-letzter-export" : "radkm-letzt
 const WETTER_SCHLUESSEL = TESTMODUS ? "radkm-test-wetter" : "radkm-wetter";
 // Die zuletzt gewählten Orte (ab 5d; nur auf dem Gerät, kein Teil der Daten und der Sicherung)
 const LETZTE_ORTE_SCHLUESSEL = TESTMODUS ? "radkm-test-letzte-orte" : "radkm-letzte-orte";
-// Verschobene Abfahrt von heute („Abfahrt heute ändern“, ab 5e; bis 5h „Heute später los“): nur auf dem Gerät, nicht in der Sicherung
+// Verschobene Abfahrt von heute aus 5e bis 6a (nur auf dem Gerät). Ab 6b steht sie im Tagesplan
+// (daten.tagesplaene); der Speicherplatz wird beim Start nur noch einmal übernommen und gelöscht.
 const ABWEICHUNG_SCHLUESSEL = TESTMODUS ? "radkm-test-heute-abfahrt" : "radkm-heute-abfahrt";
 // Version der App (wird in den Einstellungen und in der Sicherung angezeigt)
-const APP_VERSION = "6a";
+const APP_VERSION = "6b";
 // Aktuelle Version des Datenmodells. Bei Änderungen am Aufbau erhöhen
 // und unten in MIGRATIONEN eine Umwandlung ergänzen.
-const DATEN_VERSION = 15;
+const DATEN_VERSION = 16;
 const EXPORT_ERINNERUNG_TAGE = 30;
 // Prognosen erst, wenn seit dem Startdatum so viele Tage vergangen sind
 const PROGNOSE_MIN_TAGE = 7;
@@ -53,6 +54,10 @@ const BEREICH_URTEILE = ["passte", "zu-kalt", "zu-warm"];
 // Abwesenheit (ab Version 14): Gründe (null = ohne Angabe) und höchste Dauer in Tagen
 const ABWESENHEIT_GRUENDE = ["urlaub", "dienstreise", "krank", "sonstiges"];
 const ABWESENHEIT_MAX_TAGE = 366;
+// Dauer einer Fahrt in Minuten (Fahrzeiten der Einstellungen; ab Version 16 auch eigene Zeiten): erlaubter Bereich
+const FAHRTDAUER_MIN = 5, FAHRTDAUER_MAX = 240;
+// Tagesplan (ab Version 16): "arbeit" (nur mit verschobener Abfahrt gespeichert), "vorlage" oder "andere" (eigene Zeiten)
+const PLAN_ARTEN = ["arbeit", "vorlage", "andere"];
 // Vorlaufzeit am Termin (Minuten für die Anfahrt): erlaubter Bereich
 const VORLAUF_MIN = 1, VORLAUF_MAX = 240;
 // Höchstens so viele Wegpunkte zwischen Wohn- und Arbeitsort
