@@ -205,7 +205,7 @@ let rueckblickLaeuft = false;
 // Empfohlene Kleidung und Rückmeldung bleiben (die Auswertung der Rückmeldungen beruht darauf).
 async function wetterNachtragen(jetzt = Date.now()) {
   if (rueckblickLaeuft) return;
-  const orte = arbeitswegOrte();
+  const strecke = arbeitswegOrte(), orte = orteOhneDoppelte(strecke);
   if (!orte.length) { alert("Bitte zuerst unter Einstellungen → Wetter Wohn- und Arbeitsort festlegen."); return; }
   const h = isoAusDate(new Date(jetzt));
   const liste = rueckblickKandidaten(h);
@@ -217,7 +217,7 @@ async function wetterNachtragen(jetzt = Date.now()) {
   // Einstellungen, ohne Wetter (ab 6b) die eingetragene Vorlage bzw. der Tagesplan
   const plan = rueckblickAbschnitte(liste).map(ab => ({ von: ab.von, bis: ab.bis, eintraege: ab.eintraege.map(e => ({ id: e.id, datum: e.datum, zeiten: gespeicherteZeiten(e) })) }));
   if (!await frage("Für " + (n === 1 ? "1 Fahrtag" : n + " Fahrtage") + " zur Arbeit (" + zeitraum(liste[0].datum, liste[n - 1].datum) + ") " +
-    "das Wetter aus dem Rückblick holen?<br><br>Dazu gehen die gerundeten Koordinaten von Wohn- und Arbeitsort" + (orte.length > 2 ? " und der Wegpunkte" : "") + " an Open-Meteo. " +
+    "das Wetter aus dem Rückblick holen?<br><br>Dazu gehen die gerundeten Koordinaten von Wohn- und Arbeitsort" + (strecke.length > 2 ? " und der Wegpunkte" : "") + " an Open-Meteo. " +
     "Wetter aus der Vorhersage wird ersetzt; bei Wetter aus dem Rückblick kommen nur die Werte „beim Fahren“ dazu. Empfohlene Kleidung und Rückmeldungen bleiben.",
     "Wetter nachtragen", "Abbrechen")) return;
   rueckblickLaeuft = true;
@@ -228,7 +228,7 @@ async function wetterNachtragen(jetzt = Date.now()) {
     for (const ab of plan) {
       meldung("Rückblick " + zeitraum(ab.von, ab.bis) + " …", { dauer: 30000 });
       let orteDaten;
-      try { orteDaten = vorhersageLesen(await jsonAbrufen(rueckblickUrl(orte, ab.von, ab.bis)), orte.length); }
+      try { orteDaten = datenDerOrte(ortSuche({ schluessel: schluesselDerOrte(orte), orte: vorhersageLesen(await jsonAbrufen(rueckblickUrl(orte, ab.von, ab.bis)), orte.length) }), strecke); }
       catch (e) { fehler = e.message; break; }
       ab.eintraege.forEach(e => ergebnisse.set(e.id, { datum: e.datum, wetter: fahrtenWetter(orteDaten, e.datum, "rueckblick", jetzt, jetzt, e.zeiten) }));
     }

@@ -55,6 +55,8 @@ function wetterOrte(w = daten.einstellungen.wetter) {
   if (w.weitererOrt && w.weitererOrt.aktiv) orte.push({ rolle: "weitererOrt", titel: ORT_TITEL.weitererOrt, ort: w.weitererOrt });
   return orte;
 }
+// Die Orte der Abfrage: wie wetterOrte, jeder nur einmal
+function abfrageOrte(w = daten.einstellungen.wetter) { return orteOhneDoppelte(wetterOrte(w).map(x => x.ort)); }
 // Orte der Fahrten zur Arbeit: Wohnort, Wegpunkte, Arbeitsort. Wegpunkte zählen
 // nur, wenn Wohn- und Arbeitsort festgelegt sind.
 function streckenOrte(w = daten.einstellungen.wetter) {
@@ -67,7 +69,7 @@ function streckenOrte(w = daten.einstellungen.wetter) {
 function wegpunktTitel(i) { return "Wegpunkt " + (i + 1); }
 // Teilstrecken Wohnort → Wegpunkte → Arbeitsort: Länge (km, Luftlinie), Richtung
 // hin und zurück, ob sie für den Wind zählt, und die Nummern ihrer beiden Orte
-// in streckenOrte (dieselbe Reihenfolge wie in der Vorhersage). [] ohne Strecke.
+// in streckenOrte (datenDerOrte liefert die Vorhersage in derselben Reihenfolge). [] ohne Strecke.
 function teilstrecken(w = daten.einstellungen.wetter) {
   const orte = streckenOrte(w);
   if (!w.wohnort || !w.arbeitsort) return [];
@@ -83,6 +85,30 @@ function teilstreckeTitel(t, rueck) { return rueck ? t.bis.ort.name + " → " + 
 // Auch die Schlüssel des Zwischenspeichers nutzen sie.
 function koordinate(x) { return koordinateSenden(x).toFixed(3); }
 function ortSchluessel(o) { return koordinate(o.lat) + "," + koordinate(o.lon); }
+// Zugriff auf die Orte einer geladenen Antwort (Vorhersage, Warnungen, Rückblick:
+// { schluessel, orte }) über den gerundeten Ort statt über die Position (ab 6c):
+// ortSuche liefert eine Funktion Ort → Daten (null, wenn er nicht dabei ist),
+// datenDerOrte die Daten mehrerer Orte in ihrer Reihenfolge (null, wenn einer fehlt).
+// So darf jeder Ort nur einmal in der Abfrage stehen, und ein weiterer oder
+// fehlender Ort stört die übrigen nicht.
+function ortSuche(teil) {
+  if (!teil || !Array.isArray(teil.orte) || typeof teil.schluessel !== "string") return () => null;
+  const k = teil.schluessel.split(";");
+  if (k.length !== teil.orte.length) return () => null;
+  const nach = new Map();
+  k.forEach((x, i) => { if (!nach.has(x)) nach.set(x, teil.orte[i]); });
+  return o => nach.get(ortSchluessel(o)) || null;
+}
+function datenDerOrte(suche, orte) {
+  const erg = orte.map(suche);
+  return erg.length && erg.every(Boolean) ? erg : null;
+}
+// Jeder Ort nur einmal (auf 3 Stellen gerundet gleiche gelten als derselbe)
+function orteOhneDoppelte(orte) {
+  const gesehen = new Set();
+  return orte.filter(o => { const k = ortSchluessel(o); return !gesehen.has(k) && gesehen.add(k); });
+}
+const schluesselDerOrte = orte => orte.map(ortSchluessel).join(";");
 // Anzeige und Eingabefeld mit 4 Stellen: "51,1000"
 function koordinateFeld(x) { return koordinateSpeichern(x).toFixed(4).replace(".", ","); }
 // Anzeige: "51,1000 / 10,2000"
@@ -282,9 +308,9 @@ async function brightSkyWarnungenOrt(o) {
 // Orten gehören oder der letzte Versuch fehlschlug. Verändert nur den
 // Zwischenspeicher, nie die Daten der App.
 async function wetterAktualisieren(erzwingen = false, jetzt = Date.now()) {
-  const orte = wetterOrte().map(x => x.ort);
+  const orte = abfrageOrte();
   if (!orte.length || wetterStatus.laeuft) return;
-  const schluessel = orte.map(ortSchluessel).join(";");
+  const schluessel = schluesselDerOrte(orte);
   const faellig = (teil, fehler, ms) => erzwingen || !!fehler || !teil || teil.schluessel !== schluessel || !(jetzt - teil.stand < ms);
   const vorhersage = faellig(wetter.vorhersage, wetterStatus.fehlerVorhersage, VORHERSAGE_NEU_MS);
   const warnungen = faellig(wetter.warnungen, wetterStatus.fehlerWarnungen, WARNUNGEN_NEU_MS);
@@ -305,7 +331,7 @@ async function wetterAktualisieren(erzwingen = false, jetzt = Date.now()) {
   wetterSpeicherSchreiben();
   wetterNeuZeichnen();
   // Orte während des Abrufs geändert: für die neuen Orte gleich nachladen
-  if (wetterOrte().map(x => ortSchluessel(x.ort)).join(";") !== schluessel) await wetterAktualisieren(erzwingen, Date.now());
+  if (schluesselDerOrte(abfrageOrte()) !== schluessel) await wetterAktualisieren(erzwingen, Date.now());
 }
 // Nach dem Laden neu zeichnen, aber kein geöffnetes Formular stören
 function wetterNeuZeichnen() {
@@ -490,10 +516,12 @@ function ampelGespeichert(f, g = daten.einstellungen.wetter.ampel) {
   return Object.assign(e, { passt: e.farbe === f.ampel });
 }
 
-// Warnungen aller Orte ohne Doppelte (gleiches Ereignis, gleiche Stufe und Zeit), mit den betroffenen Orten
-function warnungenZusammen(teil, orte) {
+// Warnungen der Orte (Einträge aus wetterOrte) ohne Doppelte (gleiches Ereignis,
+// gleiche Stufe und Zeit), mit den betroffenen Orten. "suche": ortSuche der
+// Warnungen; ein Ort ohne Daten hat keine.
+function warnungenZusammen(suche, orte) {
   const m = new Map();
-  teil.orte.forEach((o, i) => o.warnungen.forEach(wn => {
+  orte.map(x => suche(x.ort)).forEach((o, i) => o && o.warnungen.forEach(wn => {
     const k = [wn.ereignis, wn.stufe, wn.beginn, wn.ende].join("|");
     if (!m.has(k)) m.set(k, Object.assign({}, wn, { orte: [] }));
     if (!m.get(k).orte.includes(orte[i].titel)) m.get(k).orte.push(orte[i].titel);
@@ -955,35 +983,35 @@ function wetterAnsicht(jetzt = Date.now()) {
   const alle = wetterOrte(w), orte = streckenOrte(w), n0 = orte.length;
   const a = { orte, leer: !alle.length, laeuft: wetterStatus.laeuft };
   if (a.leer) return a;
-  const schluessel = alle.map(x => ortSchluessel(x.ort)).join(";");
-  const passend = teil => teil && teil.schluessel === schluessel && Array.isArray(teil.orte) && teil.orte.length === alle.length ? teil : null;
-  const v = passend(wetter.vorhersage), wa = passend(wetter.warnungen);
-  const gebiete = wa ? wa.orte.map((o, i) => ({ rolle: alle[i].rolle, titel: alle[i].titel, name: alle[i].ort.name, abgedeckt: o.abgedeckt, gebiet: o.gebiet })) : null;
-  // Quellen; die Warngebiete je nach Auswahl nur der Strecke bzw. nur des weiteren Orts
-  const quellen = gebieteVon => ({
-    vorhersage: quellenStand(v, wetterStatus.fehlerVorhersage, jetzt),
-    warnungen: Object.assign(quellenStand(wa, wetterStatus.fehlerWarnungen, jetzt), wa ? { quelle: wa.quelle, dwdFehler: wa.dwdFehler || null, gebiete: gebieteVon(gebiete) } : {})
-  });
+  const sucheV = ortSuche(wetter.vorhersage), sucheW = ortSuche(wetter.warnungen);
+  // Quellen und Warngebiete der Orte "teil" (Strecke bzw. nur der weitere Ort); fehlt einer davon, gilt die Quelle als nicht geladen
+  const quellen = teil => {
+    const v = datenDerOrte(sucheV, teil.map(x => x.ort)) && wetter.vorhersage, wo = datenDerOrte(sucheW, teil.map(x => x.ort)), wa = wo && wetter.warnungen;
+    return {
+      vorhersage: quellenStand(v, wetterStatus.fehlerVorhersage, jetzt),
+      warnungen: Object.assign(quellenStand(wa, wetterStatus.fehlerWarnungen, jetzt), wa ? { quelle: wa.quelle, dwdFehler: wa.dwdFehler || null,
+        gebiete: wo.map((o, i) => ({ rolle: teil[i].rolle, titel: teil[i].titel, name: teil[i].ort.name, abgedeckt: o.abgedeckt, gebiet: o.gebiet })) } : {})
+    };
+  };
   const h = isoAusDate(new Date(jetzt));
+  const strecke = streckeWetter(w);
   if (n0) {
-    const orteDaten = v ? v.orte.slice(0, n0) : null;
-    const warnungen = wa ? warnungenZusammen({ orte: wa.orte.slice(0, n0) }, orte) : [];
     a.naechster = naechsterFahrtag(jetzt, w);
     // Keine Fahrtage eingestellt und (ab 6a) auch kein zusätzlicher Fahrtag in Sicht
     a.fahrtageLeer = !daten.einstellungen.fahrtage.length && !a.naechster;
-    if (a.naechster && a.naechster.inVorhersage) a.naechsterTag = fahrtagAnsicht(a.naechster.datum, h, orte, orteDaten, warnungen, jetzt, w);
-    a.quellenStrecke = quellen(g => g && g.slice(0, n0));
+    if (a.naechster && a.naechster.inVorhersage) a.naechsterTag = fahrtagAnsicht(a.naechster.datum, h, orte, strecke.orteDaten, strecke.warnungen, jetzt, w);
+    a.quellenStrecke = quellen(orte);
   }
   if (w.weitererOrt && w.weitererOrt.aktiv) {
-    const ortDaten = v ? [v.orte[n0]] : null;
-    const ortWarnungen = wa ? warnungenZusammen({ orte: [wa.orte[n0]] }, [alle[n0]]) : [];
+    const ort = alle.filter(x => x.rolle === "weitererOrt");
+    const ortDaten = datenDerOrte(sucheV, [w.weitererOrt]), ortWarnungen = warnungenZusammen(sucheW, ort);
     const tage = [h, plusTage(h, 1)].map(datum => tagesAnsicht(ortDaten, ortWarnungen, datum, h));
     a.ort = { name: w.weitererOrt.name, tage, warnungen: [...new Set([...tage[0].warnungen, ...tage[1].warnungen])] };
-    a.quellenOrt = quellen(g => g && g.slice(n0));
+    a.quellenOrt = quellen(ort);
   }
   a.auswahl = wetterAuswahl(jetzt, a.naechster || null, w, n0 > 0);
   if (a.auswahl.optionen.some(o => o.wert === "heute")) {
-    a.heute = fahrtagAnsicht(h, h, orte, v ? v.orte.slice(0, n0) : null, wa ? warnungenZusammen({ orte: wa.orte.slice(0, n0) }, orte) : [], jetzt, w);
+    a.heute = fahrtagAnsicht(h, h, orte, strecke.orteDaten, strecke.warnungen, jetzt, w);
   }
   a.quellen = a.auswahl.wert === "ort" ? a.quellenOrt : a.quellenStrecke;
   // Der angezeigte Fahrtag (nach der Auswahl; beim weiteren Ort der nächste) mit seinen Fahrten und Warnungen
@@ -996,11 +1024,8 @@ function wetterAnsicht(jetzt = Date.now()) {
 
 // Vorhersage und Warnungen der Strecke aus dem Zwischenspeicher (orteDaten null ohne passende Vorhersage)
 function streckeWetter(w = daten.einstellungen.wetter) {
-  const alle = wetterOrte(w), orte = streckenOrte(w), n0 = orte.length;
-  const schluessel = alle.map(x => ortSchluessel(x.ort)).join(";");
-  const passend = teil => teil && teil.schluessel === schluessel && Array.isArray(teil.orte) && teil.orte.length === alle.length ? teil : null;
-  const v = passend(wetter.vorhersage), wa = passend(wetter.warnungen);
-  return { orte, orteDaten: v && n0 ? v.orte.slice(0, n0) : null, warnungen: wa && n0 ? warnungenZusammen({ orte: wa.orte.slice(0, n0) }, orte) : [] };
+  const orte = streckenOrte(w), nurOrte = orte.map(x => x.ort), sucheW = ortSuche(wetter.warnungen);
+  return { orte, orteDaten: datenDerOrte(ortSuche(wetter.vorhersage), nurOrte), warnungen: datenDerOrte(sucheW, nurOrte) ? warnungenZusammen(sucheW, orte) : [] };
 }
 // Vorschau „Abfahrt … ändern“: Zeitfenster und Ampel der Fahrt "art" am Tag "datum" mit der Abfahrt "neu"
 function abfahrtVorschau(art, neu, datum) {
@@ -1057,14 +1082,12 @@ function fahrtenWetter(orteDaten, datum, quelle, stand, berechnet = Date.now(), 
 const WETTERWERTE_FAHRT = ["temperatur", "gefuehlt", "niederschlag", "regenWahrscheinlichkeit", "wind", "boeen", "ampel",
   "beimFahren", "luftfeuchte", "windRichtung", "windAnteil", "teilstrecken", "geschwindigkeit", "von", "bis", "abfahrt", "geplanteAbfahrt"];
 // Wetter für den Tag "datum" aus der zuletzt geladenen Vorhersage (nur, wenn sie zu
-// Wohn- und Arbeitsort gehört). Ist der weitere Ort aktiv, steht er als letzter Ort
-// in derselben Abfrage; für den Eintrag zählen nur die Orte der Strecke.
+// Wohn- und Arbeitsort gehört). Für den Eintrag zählen nur die Orte der Strecke,
+// nicht die übrigen Orte derselben Abfrage (z. B. der weitere Ort).
 function wetterAusVorhersage(datum, zeiten = null, jetzt = Date.now()) {
-  const orte = arbeitswegOrte(), v = wetter.vorhersage;
-  if (!orte.length || !v || !Array.isArray(v.orte) || typeof v.schluessel !== "string") return null;
-  const k = v.schluessel.split(";"), sk = orte.map(ortSchluessel);
-  if (k.length !== v.orte.length || (k.length !== sk.length && k.length !== sk.length + 1) || sk.some((x, i) => k[i] !== x)) return null;
-  try { return fahrtenWetter(v.orte.slice(0, sk.length), datum, "vorhersage", v.stand, jetzt, zeiten); } catch (e) { return null; }
+  const v = wetter.vorhersage, orteDaten = datenDerOrte(ortSuche(v), arbeitswegOrte());
+  if (!orteDaten) return null;
+  try { return fahrtenWetter(orteDaten, datum, "vorhersage", v.stand, jetzt, zeiten); } catch (e) { return null; }
 }
 // Gespeichertes Zeitfenster einer Fahrt (ab 5e) im Format von fahrtZeitfenster; null vor 5e
 function gespeichertesZeitfenster(art, datum, fw) {

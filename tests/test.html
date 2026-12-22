@@ -7778,6 +7778,66 @@ async function start() {
     const defekt93 = await start93(VER93(echtHeute93, null, "18:30"), "{ kaputt");
     gleich("Daten nicht lesbar: nichts gespeichert, der Hilfsspeicher bleibt", [defekt93[0], defekt93[1] !== null, defekt93[2] !== null], [[], true, true]);
 
+    // -------------------------------------------------------------
+    // 94. Orte der Abfrage über ihren gerundeten Schlüssel (Release 6c)
+    // -------------------------------------------------------------
+    abschnitt("94. Orte über den Schlüssel: jeder Ort nur einmal in der Abfrage, Zwischenspeicher aus 6b lesbar, fehlende und zusätzliche Orte");
+    // Antwortet je angefragtem Ort mit eigenen Werten: "je" bildet „51.000,10.000“ auf eine Änderung [Feld, von, bis, Wert] …] ab.
+    // Die Temperatur jedes Orts steht so auch in der falschen Reihenfolge fest.
+    const schl94 = o => w.ortSchluessel(o);
+    const netz94 = (je = {}, dwd = {}, grund = ruhig) => {
+      abrufe.length = 0;
+      w.fetch = async url => {
+        abrufe.push(url);
+        const u = new URL(url), p = u.searchParams, gut = x => ({ ok: true, status: 200, json: async () => kopie(x) });
+        if (u.host.endsWith("open-meteo.com")) {
+          const lat = p.get("latitude").split(","), lon = p.get("longitude").split(",");
+          const antworten = lat.map((x, i) => { const om = [grund()[0]]; (je[x + "," + lon[i]] || []).forEach(([feldName, von, bis, wert, datum = D]) => aendern(om, feldName, datum, von, bis, wert)); return om[0]; });
+          return gut(antworten.length === 1 ? antworten[0] : antworten);
+        }
+        const punkt = decodeURIComponent(url).match(/POINT\(([\d.-]+) ([\d.-]+)\)/), k = punkt ? punkt[1] + "," + punkt[2] : "";
+        return gut(url.includes("Warngebiete") ? fx["wetter-dwd-gebiet"] : dwd[k] || fx["wetter-dwd-leer"]);
+      };
+    };
+    const laden94 = async (je, dwd, jetzt = ABEND, grund) => { netz94(je, dwd, grund); wetterLeeren(); await w.wetterAktualisieren(true, jetzt); return w.wetterAnsicht(jetzt); };
+    const orte94 = () => { const u = abrufe.map(x => new URL(x)).find(x => x.host.endsWith("open-meteo.com")); const p = u.searchParams; const lon = p.get("longitude").split(","); return p.get("latitude").split(",").map((x, i) => x + "," + lon[i]); };
+    const WARM94 = grad => [["temperature_2m", "00:00", "23:59", grad], ["apparent_temperature", "00:00", "23:59", grad - 1]];
+    const kM = schl94(MUSTERDORF), kB = schl94(BEISPIELSTADT);
+    stelle92(MO92, "20:15");
+    daten92([], { wetter: { weitererOrt: { name: "Zweitname", lat: 51.10004, lon: 10.20003, aktiv: true } } });
+    let a94 = await laden94({ [kM]: WARM94(4), [kB]: WARM94(12) }, { [kB]: dwdMit(W("WINDBÖEN", "Moderate", "05:00", "20:00")) });
+    gleich("Weiterer Ort gerundet gleich dem Arbeitsort: einmal in der Abfrage und bei den Warnungen, Strecke und weiterer Ort haben beide ihre Werte",
+      [orte94(), abrufe.filter(u => u.includes("Warnungen_Gemeinden")).length, a94.fahrten[1].bewertung.werte.temperatur, a94.ort.tage[1].werte.tmin, a94.ort.warnungen.map(x => x.orte), a94.warnungen.map(x => x.orte)],
+      [[kM, kB], 2, 4, 12, [["Weiterer Ort"]], [["Arbeitsort"]]]);
+    gleich("… der Schlüssel enthält jeden Ort einmal, das Wetter gilt als aktuell (kein zweiter Abruf), Eintrag bekommt Wetter",
+      [w.eval("wetter.vorhersage.schluessel"), await (async () => { abrufe.length = 0; await w.wetterAktualisieren(false, ABEND + 60000); return abrufe.length; })(), w.wetterAusVorhersage(D, null, ABEND).rueck.temperatur], [kM + ";" + kB, 0, 4]);
+    // Zwischenspeicher aus 6b: dieselben Orte doppelt, wie 6b sie abgelegt hat
+    const speicher6b = (reihe, jetzt) => { const v = kopie(w.eval("wetter")), nach = Object.fromEntries(v.vorhersage.schluessel.split(";").map((k, i) => [k, i]));
+      return JSON.stringify({ version: 1, vorhersage: { schluessel: reihe.join(";"), stand: jetzt, orte: reihe.map(k => v.vorhersage.orte[nach[k]]) },
+        warnungen: Object.assign({}, v.warnungen, { schluessel: reihe.join(";"), stand: jetzt, orte: reihe.map(k => v.warnungen.orte[nach[k]]) }), gebiete: v.gebiete }); };
+    localStorage.setItem(TEST_WETTER_SCHLUESSEL, speicher6b([kM, kB, kB], ABEND));
+    wetterLeeren(); netz(); w.wetterSpeicherLaden();
+    a94 = w.wetterAnsicht(ABEND);
+    gleich("Zwischenspeicher aus 6b mit doppeltem Ort: offline lesbar, Strecke und weiterer Ort mit Werten",
+      [a94.fahrten[1].bewertung.werte.temperatur, a94.ort.tage[1].werte.tmin, a94.quellenStrecke.vorhersage.vorhanden, a94.quellenOrt.warnungen.vorhanden], [4, 12, true, true]);
+    await w.wetterAktualisieren(false, ABEND + 60000);
+    gleich("… und bleibt nach einem fehlgeschlagenen Abruf erhalten", [w.wetterAnsicht(ABEND + 60000).fahrten[1].bewertung.werte.temperatur, JSON.parse(localStorage.getItem(TEST_WETTER_SCHLUESSEL)).vorhersage.orte.length], [4, 3]);
+    // Reihenfolge und zusätzliche Orte sind egal, ein fehlender Ort der Strecke nicht
+    daten92([], { wetter: { wegpunkte: [BRUECKE, ORTSMITTE], windTeilstrecken: [true, true, true] } });
+    const kBr = schl94(BRUECKE), kO = schl94(ORTSMITTE);
+    a94 = await laden94({ [kM]: WARM94(4), [kBr]: WARM94(6), [kO]: WARM94(8), [kB]: WARM94(12) });
+    const vor94 = JSON.stringify(w.wetterAusVorhersage(D, null, ABEND));
+    w.__s94 = JSON.parse(speicher6b([kB, kO, kM, kBr], ABEND)); w.eval("wetter = { vorhersage: __s94.vorhersage, warnungen: __s94.warnungen, gebiete: {} }");
+    gleich("Andere Reihenfolge der Orte im Zwischenspeicher: dasselbe Wetter je Teilstrecke", JSON.stringify(w.wetterAusVorhersage(D, null, ABEND)), vor94);
+    w.eval("daten.einstellungen.wetter.weitererOrt = { name: 'Ferienort', lat: 50.5, lon: 9.5, aktiv: true }");
+    a94 = w.wetterAnsicht(ABEND);
+    gleich("Weiterer Ort gerade erst eingeschaltet, noch nicht geladen: Die Strecke zeigt ihr Wetter weiter, der weitere Ort hat noch keins",
+      [a94.fahrten[1].bewertung.werte.temperatur, a94.quellenStrecke.vorhersage.vorhanden, a94.ort.tage.map(x => x.werte), a94.quellenOrt.vorhersage.vorhanden], [4, true, [null, null], false]);
+    w.eval("daten.einstellungen.wetter.wegpunkte[0] = { name: 'Neu', lat: 51.04, lon: 10.05 }");
+    a94 = w.wetterAnsicht(ABEND);
+    gleich("Ein Ort der Strecke fehlt: kein Wetter für die Strecke, kein Wetter für den Eintrag, kein Absturz",
+      [a94.fahrten.map(f => f.bewertung), a94.quellenStrecke.vorhersage.vorhanden, w.wetterAusVorhersage(D, null, ABEND), w.ortSuche({ schluessel: "a;b", orte: [1] })(MUSTERDORF), w.ortSuche(null)(MUSTERDORF)], [[null, null], false, null, null, null]);
+
     localStorage.removeItem(HILF);
     Object.assign(w.frameElement.style, echt92.rahmen);
     w.Date.now = echt92.now; w.heute = echt92.heute; w.frage = echt92.frage;

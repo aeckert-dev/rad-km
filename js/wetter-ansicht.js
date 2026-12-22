@@ -1091,7 +1091,7 @@ function plausibilitaetHtml(jetzt = Date.now()) {
   if (!v) text = "Keine Vorhersage geladen. Im Testmodus lädt die App das Wetter nur mit „Aktualisieren“ im Reiter Wetter.";
   else if (!p) text = "Die geladene Vorhersage enthält keine Luftfeuchte (älterer Stand). Bitte im Reiter Wetter „Aktualisieren“.";
   else {
-    const orte = wetterOrte(), ort = orte.map(x => ortSchluessel(x.ort)).join(";") === v.schluessel && orte[p.ort] ? orte[p.ort].titel : "Ort " + (p.ort + 1);
+    const treffer = wetterOrte().find(x => ortSchluessel(x.ort) === v.schluessel.split(";")[p.ort]), ort = treffer ? treffer.titel : "Ort " + (p.ort + 1);
     const ok = p.abweichung <= PLAUSIBEL_TOLERANZ;
     text = '<span class="' + (ok ? "status-gruen" : "status-rot") + '">Größte Abweichung ' + zahl2.format(p.abweichung) + " °C</span> über " + p.schritte + " Schritte (" +
       (v.orte.length === 1 ? "1 Ort" : v.orte.length + " Orte") + "), am " + esc(ort) + " " + wochentag(isoAusDate(new Date(p.zeit))) + " " + kurzDatum(isoAusDate(new Date(p.zeit))) +
