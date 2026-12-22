@@ -11,7 +11,11 @@ ist für das iPhone optimiert.
   Teilstrecke als farbiger Pfeil relativ zur Fahrtrichtung), immer für den
   **nächsten Fahrtag** (bis zum Vortag 17:00 als „vorläufig“); nach der Fahrt
   bleibt „Heute“ bis Mitternacht abrufbar, und mit „Abfahrt heute ändern …“
-  rechnet die App für eine frühere oder spätere Abfahrt (auch nachträglich)
+  rechnet die App für eine frühere oder spätere Abfahrt (auch nachträglich,
+  seit 6b auch schon für den nächsten Fahrtag)
+- **Tagesplan** (seit 6b): vor der Fahrt wählen, welche Vorlage du an diesem
+  Fahrtag fährst; Ampel, Kleidung, Wind und beste Abfahrt richten sich nach
+  deren Zeiten
 - Bis zu 3 Wegpunkte: Wind je Teilstrecke, Temperatur, Regen und Warnungen auch
   unterwegs; Orte mit 4 Nachkommastellen (ca. 10 m), auf Wunsch in Apple Karten
   gezeigt; Ortssuche mit Vorschlägen beim Tippen, Koordinaten und Links aus
@@ -84,13 +88,11 @@ Das bedeutet:
   Orts) liegen unter `radkm-letzte-orte`. Sie gehören nicht zu deinen Daten und
   nicht zur Sicherung; die Orte selbst stehen in den Einstellungen und damit in
   der Sicherung.
-- Eine verschobene Abfahrt von heute („Abfahrt heute ändern …“, seit 5e; bis 5h
-  „Heute später los …“) liegt unter
-  `radkm-heute-abfahrt`, z. B. `{ "datum": "2026-11-23", "hinfahrt": null,
-  "rueckfahrt": "18:30" }`. Sie gilt nur an diesem Tag, gehört nicht zu deinen
-  Daten und nicht zur Sicherung und wird beim ersten Start an einem anderen Tag
-  gelöscht. Was bleiben soll, steht im Eintrag (Zeitfenster und Abfahrt beim
-  gespeicherten Wetter).
+- Eine verschobene Abfahrt steht seit 6b im Tagesplan und damit in deinen Daten
+  und in der Sicherung. Von 5e bis 6a lag die von heute unter
+  `radkm-heute-abfahrt` nur auf dem Gerät. Beim ersten Start von 6b übernimmt die
+  App eine Verschiebung von heute in den Tagesplan und löscht diesen
+  Speicherplatz; eine von einem anderen Tag wird nur gelöscht.
 
 ### Was geht beim Wetter ins Netz?
 
@@ -179,7 +181,7 @@ brauchst; Verlauf und Einstellungen kommen weiter unten bzw. auf eigene Seiten.
 | Reiter | Inhalt (von oben nach unten) |
 |---|---|
 | 🚲 **Übersicht** | Hinweise (z. B. „Datensicherung fällig“), Wetter-Kachel mit der Ampel, **Heute erfassen** mit den Fahrtagen ohne Eintrag, Kilometerstand mit nächster Wartung und offenen Mängeln, Summen, Jahr (Jahresziel, Prognose), Einträge dieser Woche, Datensicherung in einer Zeile |
-| 🌦️ **Wetter** | nach der Fahrt der Umschalter „Heute \| Nächster“ (mit aktivem weiterem Ort dazu der Ort); Ampel, Kleidung, Wind und Abfahrtszeit für Hin- und Rückfahrt des nächsten Fahrtags, „Abfahrt heute ändern …“, zusätzliche Fahrtage (seit 6a), amtliche Warnungen; unten der Weg zu den Wetter-Einstellungen |
+| 🌦️ **Wetter** | nach der Fahrt der Umschalter „Heute \| Nächster“ (mit aktivem weiterem Ort dazu der Ort); Ampel, Kleidung, Wind und Abfahrtszeit für Hin- und Rückfahrt des nächsten Fahrtags, „Geplant:“ (Tagesplan, seit 6b), „Abfahrt … ändern …“, zusätzliche Fahrtage (seit 6a), amtliche Warnungen; unten der Weg zu den Wetter-Einstellungen |
 | 🔧 **Wartung** | oben „+ Mangel“, „+ Reparatur“, „+ Eigenleistung“; darunter umschaltbar **Aktuell** (Mängel ohne Auftrag, offene Aufträge, Aufgaben) und **Verlauf** (erledigte Aufträge und Mängel) |
 | 📊 **Fahrten** (bis 5a.1 „Statistik“) | umschaltbar **Einträge** (alle Einträge, zusammengefasst; darunter seit 5g die **Abwesenheiten**) und **Statistik** (Diagramm, Kennzahlen, Jahresziele, Wetter auf dem Arbeitsweg) |
 | ⚙️ **Einstellungen** | Hauptseite mit Abschnitten; die Zeilen mit „›“ öffnen eine eigene Seite (zurück mit „‹ Einstellungen“ oder erneutem Antippen des Reiters) |
@@ -307,8 +309,12 @@ Datensicherung. So sind Ampel und Erfassen auch auf einem kleinen iPhone
   die Rückfahrt), darunter der wichtigste Grund, z. B. „Rückfahrt gelb: Böen 45
   km/h ab 16:15“. Direkt nach dem Ende der (ggf. verschobenen) Rückfahrt zeigt
   sie den folgenden Fahrtag. Ist der weitere Ort aktiv, steht darunter eine
-  Zeile zu ihm, z. B. „📍 Ferienort heute: 2 bis 7 °C · Regen 30 %“. Ohne
+  Zeile zu ihm, z. B. „📍 Ferienort heute: 2 bis 7 °C · Regen 30 %“. Ist nicht
+  Arbeit geplant (seit 6b), steht z. B. „Geplant: Arbeit + Termin“ darunter. Ohne
   Fahrtage steht dort ein Hinweis. Antippen öffnet den Reiter Wetter.
+- **Heute erfassen:** Ist für heute nicht Arbeit geplant (seit 6b, siehe
+  „Tagesplan“), steht an der Taste der geplanten Vorlage „geplant“, bei „Andere“
+  an „Andere km“. Die Reihenfolge bleibt.
 - **Fahrtage ohne Eintrag:** Fehlt für einen deiner üblichen Fahrtage (siehe
   „Einstellungen“) oder einen zusätzlichen Fahrtag (seit 6a) der letzten 14 Tage (bis gestern, ab dem Startdatum) ein
   Eintrag, erscheint z. B. „2 Fahrtage ohne Eintrag“ und darunter je Tag eine
@@ -317,9 +323,11 @@ Datensicherung. So sind Ampel und Erfassen auch auf einem kleinen iPhone
   ist; Schalter und Uhrzeit stehen unter Einstellungen → Fahrtage und Hinweis.
   Ist die Abfahrt heute verschoben („Abfahrt heute ändern …“, seit 5e), kommt der
   Hinweis frühestens nach dem Ende der verschobenen Fahrt (zur späteren der
-  beiden Uhrzeiten; eingestellt 17:00, Rückfahrt bis 19:30 → ab 19:30). Jeder Tag
+  beiden Uhrzeiten; eingestellt 17:00, Rückfahrt bis 19:30 → ab 19:30), ebenso bei
+  einem anderen Tagesplan als Arbeit (seit 6b) nach dem geplanten Ende. Jeder Tag
   steht nur einmal da. Je Tag gibt es zwei Schaltflächen:
-  - **Nachtragen** öffnet die Erfassung für diesen Tag.
+  - **Nachtragen** öffnet die Erfassung für diesen Tag, seit 6b mit der
+    geplanten Vorlage (siehe „Tagesplan“).
   - **Keine Fahrt** legt mit einem Tipper einen Eintrag mit 0 km an (mit
     „Rückgängig“).
   - Eine Woche mit einer importierten Wochensumme gilt als erfasst.
@@ -389,8 +397,8 @@ Mangels oder einer Vorlage, nach „Keine Fahrt“, einer Rückmeldung zur Kleid
 „Wetter nachtragen …“, dem Speichern eines geänderten erledigten Auftrags
 („Auftrag bearbeiten“), dem Entfernen einer Kleidungsstufe oder eines
 Regenzusatzes, „Auf Standard zurücksetzen“ (Kleidung, Ampel-Grenzen) und dem
-Hinzufügen oder Zurücknehmen eines zusätzlichen Fahrtags
-erscheint unten eine Meldung mit **Rückgängig**, voreingestellt 12 Sekunden
+Hinzufügen oder Zurücknehmen eines zusätzlichen Fahrtags oder einem Wechsel im
+Tagesplan erscheint unten eine Meldung mit **Rückgängig**, voreingestellt 12 Sekunden
 lang. Seit 6a wählst du unter **Einstellungen → Bedienung** 5, 8, 12, 20 oder
 30 Sekunden; das gilt ab der nächsten Meldung (andere Meldungen bleiben kurz). Damit kommt der alte Stand vollständig zurück, auch die
 Verknüpfungen (z. B. die Mängel eines gelöschten Auftrags). Jede
@@ -409,6 +417,70 @@ Jeder Eintrag speichert seine Kilometer und den Namen der Vorlage selbst. Das
 Setzt oder entfernst du das Häkchen an einer Vorlage, fragt die App, ob die
 bisherigen Einträge mit dieser Vorlage (gleicher Name) ebenfalls angepasst
 werden sollen. Ohne deine Zustimmung bleiben sie unverändert.
+
+**Zeiten für das Wetter** (seit 6b, nur mit „Arbeitsweg“):
+
+- **Arbeit** ist die erste Vorlage mit Arbeitsweg. Ihre Zeiten sind die
+  Fahrzeiten aus den Einstellungen; im Formular steht nur der Weg dorthin.
+- Jede weitere Vorlage hat für Hin- und Rückfahrt getrennt **wie Arbeit**
+  (Vorgabe; folgt späteren Änderungen der Fahrzeiten) oder **eigene Zeit** mit
+  Abfahrt und Dauer (5 bis 240 Minuten). Die Fahrzeit reicht von der Abfahrt bis
+  Abfahrt + Dauer, z. B. 17:30 und 60 Minuten → 17:30–18:30.
+- Die Fahrt muss vor Mitternacht enden und die Hinfahrt vor dem Beginn der
+  Rückfahrt; sonst lässt sich die Vorlage nicht speichern.
+- Passt eine Vorlage erst durch eine spätere Änderung der Fahrzeiten nicht mehr
+  (z. B. Hinfahrt „wie Arbeit“, Rückfahrt eigen), gelten für beide Fahrten die
+  Zeiten von Arbeit, bis es wieder passt. Die eigenen Zeiten bleiben gespeichert;
+  die Meldung beim Speichern der Fahrzeit, die Liste der Vorlagen und der
+  Tagesplan weisen darauf hin (⚠️).
+- Wird eine andere Vorlage zu „Arbeit“ (Reihenfolge, Löschen), gelten für sie die
+  Fahrzeiten der Einstellungen; die App sagt es, wenn sie eigene Zeiten hatte.
+
+Die Kilometer einer geplanten Vorlage ändern die Fahrgeschwindigkeit für „beim
+Fahren“ nicht; sie kommt immer aus Arbeit bzw. dem eigenen Wert.
+
+### Tagesplan
+
+Seit 6b steht im Reiter **Wetter** unter der Überschrift des Fahrtags
+**„Geplant:“** mit einer Auswahl: alle Vorlagen mit Arbeitsweg und „Andere“.
+Vorgabe ist Arbeit; dann ist alles wie bisher.
+
+- **Für welchen Tag:** für den nächsten Fahrtag (auch einen zusätzlichen) und für
+  heute, solange heute kein Eintrag vorhanden ist. Der Plan gilt nur für dieses
+  Datum.
+- **Wirkung:** Fahrt-Karten, Ampel, Kleidung, „einpacken“, Wind, Sonne, Zeitleiste
+  und beste Abfahrt rechnen mit den Zeiten der Vorlage, ebenso das Ende des
+  Fahrtags, „vorbei“, die 2-Stunden-Regel und der Hinweis „Fahrtag ohne
+  Eintrag“. Beispiel: Rückfahrt 17:30–18:30 → heute bleibt bis 18:30 der nächste
+  Fahrtag und „Heute“ bis 20:30 voreingestellt. „Vorläufig“ und „Auch heute
+  fahren“ richten sich weiter nach den Einstellungen.
+- **Andere:** Abfahrt und Dauer für Hin- und Rückfahrt stehen direkt darunter,
+  zuerst wie Arbeit, ohne Kilometer. Gültige Werte gelten sofort; bei einem
+  ungültigen steht der Grund am Feld und der letzte gültige gilt weiter.
+- **Wechsel der Vorlage:** Meldung mit „Rückgängig“. Eine verschobene Abfahrt
+  dieses Tages wird dabei zurückgesetzt; die Meldung sagt es.
+- **Vorrang:** Abwesenheit und „Keine Fahrt“ gehen vor. Der Plan bleibt
+  gespeichert und gilt wieder, wenn sie entfallen.
+- **Hinweise:** Ist die geplante Vorlage gelöscht oder kein Arbeitsweg mehr, gilt
+  wieder Arbeit. Passt eine verschobene Abfahrt nicht mehr (Mitternacht, Hin- und
+  Rückfahrt überschneiden sich, Plan gilt nicht), gilt sie nicht. Beides bleibt
+  gespeichert; der Grund steht unter der Auswahl, mit „zurücksetzen“.
+- **Eintragen:** „+ Eintrag“ und „Nachtragen“ wählen die geplante Vorlage des
+  Datums aus, bei „Andere“ keine Vorlage, aber „Arbeitsweg“, mit leeren
+  Kilometern. Tippst du eine bestimmte Vorlage an, gilt diese; „Andere km“
+  bleibt leer (nur bei Plan „Andere“ mit „Arbeitsweg“).
+  - Trägst du eine andere Vorlage ein als geplant, gelten für das gespeicherte
+    Wetter und die Karten von heute deren Zeiten; ohne Vorlage (oder wenn es sie
+    nicht mehr gibt) die des Plans. Eine verschobene Abfahrt bleibt gültig.
+    Passt sie nicht zur eingetragenen Vorlage, gelten deren Zeiten ohne sie; die
+    Meldung beim Speichern sagt es.
+  - Hat die Fahrt schon begonnen, bleiben Stufe und Empfehlung die des Plans,
+    nach denen du dich angezogen hast; nur die Wetterwerte kommen aus der
+    eingetragenen Zeit. Die Empfehlung des Plans berechnet die App dabei aus der
+    zuletzt geladenen Vorhersage.
+  - Bestehende Einträge und ihr Wetter ändern sich nie.
+- Pläne stehen in der Sicherung; der Import ersetzt sie wie alles andere.
+  Vergangene Pläne bleiben gespeichert.
 
 ### Wetter
 
@@ -517,7 +589,7 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
     klappt sie wieder ein). Das merkt sich die App nur bis zum nächsten Start.
 - **Zusätzlicher Fahrtag** (seit 6a, N7): Unter den Fahrt-Karten machst du einen
   einzelnen Tag, der kein Fahrtag ist, einmalig zum Fahrtag. Es gelten deine
-  normalen Fahrzeiten.
+  normalen Fahrzeiten, bis du etwas anderes planst (siehe „Tagesplan“).
   - **Auch heute fahren:** wenn heute kein Fahrtag ist, bis zum geplanten Ende
     der Rückfahrt. Der Reiter zeigt danach sofort den heutigen Tag; eine schon
     vergangene Hinfahrt ist eingeklappt („vorbei ›“).
@@ -557,7 +629,10 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
 - **Abfahrt heute ändern …** (seit 5i, B21; 5e–5h „Heute später los …“): Knopf
   in den Karten von Hin- und Rückfahrt von heute, solange die Fahrt nicht vorbei
   ist, und in der aufgeklappten Karte auch danach (zum Nachpflegen, wenn du
-  früher oder später gefahren bist).
+  früher oder später gefahren bist). Seit 6b gibt es ihn auch in den Karten des
+  nächsten Fahrtags, z. B. **„Abfahrt am Mo 28.12. ändern …“**, mit demselben
+  Fenster, denselben Tasten und Grenzen. „Wie geplant“ meint die Zeit der
+  geplanten Vorlage (siehe „Tagesplan“).
   - Es öffnet sich ein Fenster von unten, „Rückfahrt: Abfahrt heute“. Oben
     steht groß die gewählte Abfahrt und darunter die Abweichung vom Plan, z. B.
     **17:15** und „+1 h 15 min“, „−30 min“ oder „wie geplant“. VoiceOver sagt
@@ -590,9 +665,11 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
   - Das verschobene Ende gilt überall, wo das Ende der Fahrt zählt: Übersicht,
     nächster Fahrtag, Umschalter, 2-Stunden-Regel, „Wie war die Kleidung?“ und
     der Hinweis auf einen fehlenden Eintrag.
-  - Gilt nur für heute; die Einstellungen bleiben. Gespeichert wird die
-    Verschiebung nur auf dem Gerät (`radkm-heute-abfahrt`, nicht in der
-    Sicherung); am nächsten Tag verfällt sie.
+  - Gilt nur für diesen Tag; die Einstellungen bleiben. Gespeichert wird die
+    Verschiebung seit 6b im Tagesplan des Datums (vorher nur auf dem Gerät), sie
+    steht also in der Sicherung. In der Karte eines anderen Tages heißt es
+    „⏰ Abfahrt 17:45 statt 17:30 · zurücksetzen“, in der Zeitleiste
+    „geändert 17:45–18:45“.
   - Beim Speichern des Eintrags wird das Wetter für das tatsächliche Zeitfenster
     gespeichert, mit der tatsächlichen und der geplanten Abfahrt. Ist der
     Eintrag schon gespeichert, fragt die App nach dem Übernehmen (und nach
@@ -1498,7 +1575,7 @@ Die Datei ist ein JSON-Objekt mit folgenden Teilen:
 
 | Feld | Typ | Pflicht | Bedeutung |
 |---|---|---|---|
-| `version` | Zahl | ja | Version des Datenmodells, aktuell `15` |
+| `version` | Zahl | ja | Version des Datenmodells, aktuell `16` |
 | `kurzinfo` | Objekt | nein | Kurzinfo der Sicherung (ab Version 3, siehe unten); wird beim Import nicht übernommen |
 | `exportiertAm` | Text | nein | Nur in Sicherungen bis Version 2: Zeitpunkt des Exports; wird beim Import ignoriert |
 | `fahrrad` | Objekt oder `null` | nein | Das Fahrrad (siehe unten) |
@@ -1507,6 +1584,7 @@ Die Datei ist ein JSON-Objekt mit folgenden Teilen:
 | `eintraege` | Liste | nein | Kilometer-Einträge |
 | `abwesenheiten` | Liste | nein | Abwesenheiten (ab Version 14, siehe unten) |
 | `zusatzFahrtage` | Liste von Daten | nein | Zusätzliche Fahrtage (ab Version 15, siehe unten); fehlt das Feld, gilt `[]` |
+| `tagesplaene` | Liste | nein | Tagespläne (ab Version 16, siehe unten); fehlt das Feld, gilt `[]` |
 | `wartungsarten` | Liste | nein | Aufträge und Aufgaben; fehlt das Feld, werden die Standard-Wartungsarten angelegt |
 | `auftraege` | Liste | nein | Geplante und erledigte Aufträge mit ihren Positionen (ab Version 8) |
 | `maengel` | Liste | nein | Mängelliste (ab Version 2) |
@@ -1666,6 +1744,11 @@ Regenjacke ab 40 %, Regenhose ab 60 %. (Bis Version 4: `kurz` ab 18, `duenn` ab
 | `name` | Text | ja | Name der Strecke |
 | `km` | Zahl | ja | Gesamt-km für den Tag |
 | `arbeitsweg` | `true`/`false` | nein | Strecke zur Arbeit (ab Version 3); wird beim Erfassen in den Eintrag übernommen |
+| `zeiten` | Objekt | nein | Ab Version 16: Zeiten für das Wetter, `{ "hinfahrt": …, "rueckfahrt": … }`; je Fahrt `null` (wie Arbeit, Standard) oder eine Liste mit genau einem Teil `{ "abfahrt": "HH:MM", "dauer": Minuten }` (5 bis 240, Ende vor Mitternacht). Ohne `arbeitsweg` werden sie beim Einlesen auf `null` gesetzt; bei der ersten Vorlage mit Arbeitsweg gelten sie nicht |
+
+Ob Hin- und Rückfahrt zueinander passen, hängt auch von den Einstellungen ab und
+ist kein Fehler der Datei (dann gelten die Zeiten von Arbeit). Die Liste je Fahrt
+lässt Platz für eine spätere Unterbrechung in mehrere Teile.
 
 ### `eintraege[]`
 
@@ -1764,6 +1847,19 @@ Einzelne Tage, die einmalig Fahrtag sind, als Liste von Daten (Texte ohne
 Einlesen darf die Reihenfolge beliebig sein. Ein ungültiges oder doppeltes
 Datum wird abgelehnt. Vergangene Tage bleiben erhalten, damit die Serie stimmt.
 
+### `tagesplaene[]` (ab Version 16)
+
+Was an einem Datum geplant ist, nach Datum sortiert, je Datum höchstens ein Plan.
+„Arbeit“ ohne verschobene Abfahrt braucht keinen. Vergangene Pläne bleiben.
+
+| Feld | Typ | Pflicht | Bedeutung |
+|---|---|---|---|
+| `datum` | Datum | ja | Tag, für den der Plan gilt; doppelt wird abgelehnt |
+| `art` | `"arbeit"`, `"vorlage"` oder `"andere"` | ja | `"arbeit"` speichert die App nur mit verschobener Abfahrt |
+| `vorlageId` | Text oder `null` | bei `"vorlage"` | `id` der geplanten Vorlage. Eine unbekannte ist kein Fehler: Dann gilt Arbeit |
+| `zeiten` | Objekt oder `null` | bei `"andere"` | wie bei den Vorlagen, für beide Fahrten je ein Teil |
+| `verschoben` | Objekt | nein | `{ "hinfahrt": …, "rueckfahrt": … }`: verschobene Abfahrt als Uhrzeit oder `null` (wie geplant). Passt sie nicht zu den Zeiten, bleibt sie gespeichert, gilt aber nicht |
+
 ### `wartungsarten[]`
 
 | Feld | Typ | Pflicht | Bedeutung |
@@ -1844,8 +1940,8 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
 
 ```json
 {
-  "version": 15,
-  "kurzinfo": { "zeitpunkt": "2025-03-01T18:00:00.000Z", "appVersion": "6a", "eintraege": 4,
+  "version": 16,
+  "kurzinfo": { "zeitpunkt": "2025-03-01T18:00:00.000Z", "appVersion": "6b", "eintraege": 4,
                 "kmSumme": 98, "kmStand": 198, "wartungen": 1, "maengel": 2 },
   "fahrrad": { "name": "Mein Rad", "startdatum": "2025-01-01", "startKm": 100,
                "rahmennummer": "AB 12345", "beschreibung": "Blau, 28 Zoll" },
@@ -1896,6 +1992,8 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
   },
   "vorlagen": [
     { "name": "Arbeit hin und zurück", "km": 10, "arbeitsweg": true },
+    { "id": "v-termin", "name": "Arbeit + Termin", "km": 12, "arbeitsweg": true,
+      "zeiten": { "hinfahrt": null, "rueckfahrt": [{ "abfahrt": "17:30", "dauer": 60 }] } },
     { "name": "Einkauf", "km": 3.5, "arbeitsweg": false }
   ],
   "eintraege": [
@@ -1935,6 +2033,13 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
     { "id": "ab2", "von": "2025-03-03", "bis": "2025-03-04", "grund": null }
   ],
   "zusatzFahrtage": ["2025-02-26"],
+  "tagesplaene": [
+    { "datum": "2025-02-28", "art": "vorlage", "vorlageId": "v-termin", "zeiten": null,
+      "verschoben": { "hinfahrt": null, "rueckfahrt": "17:45" } },
+    { "datum": "2025-03-03", "art": "andere", "vorlageId": null,
+      "zeiten": { "hinfahrt": [{ "abfahrt": "07:00", "dauer": 50 }], "rueckfahrt": [{ "abfahrt": "15:00", "dauer": 50 }] },
+      "verschoben": { "hinfahrt": null, "rueckfahrt": null } }
+  ],
   "wartungsarten": [
     { "id": "grosse-inspektion", "name": "Große Inspektion", "typ": "auftrag", "intervallMonate": 12, "intervallKm": null,
       "fensterVon": 10, "fensterBis": 11, "gueltigAbJahr": null, "einmalig": false, "bauteil": null, "zuordnung": null },
@@ -2127,8 +2232,14 @@ damit nichts verloren geht.
   `zusatzFahrtage` und `einstellungen.rueckgaengigSekunden` mit `12` (so lange
   wie bisher). Alles andere bleibt unverändert. Die umgewandelten Daten werden
   beim nächsten Speichern als Version 15 abgelegt.
-- Daten aus Version 1 bis 13 werden in einem Schritt über die
-  Zwischenversionen auf Version 15 gebracht.
+- **Version 15 → 16** (Release 6b): Jede Vorlage bekommt `zeiten` mit
+  `{ "hinfahrt": null, "rueckfahrt": null }` (wie Arbeit), dazu kommt die leere
+  Liste `tagesplaene`. Alles andere bleibt unverändert. Die umgewandelten Daten
+  werden beim nächsten Speichern als Version 16 abgelegt. Eine in 6a verschobene
+  Abfahrt von heute übernimmt der erste Start in den Tagesplan (dann wird sofort
+  gespeichert).
+- Daten aus Version 1 bis 14 werden in einem Schritt über die
+  Zwischenversionen auf Version 16 gebracht.
 
 **App-Versionen:** Die Zahl `version` oben gilt für die Daten. Die App selbst
 zählt ab Release 5c so: fortlaufende Buchstaben für jedes Release (5c, 5d …)
@@ -2207,12 +2318,19 @@ machen und wieder zurücknehmen (N7); die Anzeigedauer von „Rückgängig“ is
 den Einstellungen wählbar (W17). Ohne eingestellte Fahrtage bleibt „Heute“ nach
 der Rückfahrt eines zusätzlichen Fahrtags bis 24:00 erreichbar.
 
+**Release 6b** (Datenversion 16, Umwandlung 15 → 16): Tagesplan (N8) – Zeiten je
+Vorlage, „Geplant:“ im Reiter Wetter mit „Andere“, Abfahrt auch für den nächsten
+Fahrtag ändern, Vorauswahl und „geplant“ beim Eintragen. Verschobene Abfahrten
+stehen jetzt in den Daten statt nur auf dem Gerät. Bei der Zählung der
+Rückmeldungen ab der letzten Änderung einer Stufe zählt das gespeicherte Ende der
+Fahrt; Fahrten ohne gespeichertes Ende zählen wie bisher.
+
 ## Tests
 
 `tests/test.html` prüft unter anderem:
 
-- die Umwandlung von Version 1 bis 14 auf Version 15 (`tests/daten-v1.json`
-  bis `tests/daten-v14.json`, erfundene Werte; auch dass geänderte
+- die Umwandlung von Version 1 bis 15 auf Version 16 (`tests/daten-v1.json`
+  bis `tests/daten-v15.json`, erfundene Werte; auch dass geänderte
   Kleidungsregeln erhalten bleiben und Protokoll und Termine zu Aufträgen
   werden) und die Ablehnung fehlerhafter Daten,
 - die Zusammenfassung der Einträge an den Wochen-, Monats- und Jahresgrenzen,
@@ -2565,6 +2683,22 @@ der Rückfahrt eines zusätzlichen Fahrtags bis 24:00 erreichbar.
   375 pt.
 - Release 6a, „Rückgängig“ (W17): Vorgabe 12 s, jede Stufe wirkt ab der nächsten
   Meldung, Meldungen ohne Knopf unverändert, Ablauf, 375 pt.
+- Release 6b, Datenversion 16: die Umwandlung 15 → 16 mit
+  `tests/daten-v15.json` (Import und Laden) und aus allen älteren Testdateien,
+  Prüfung von `zeiten` und `tagesplaene` (auch was ausdrücklich kein Fehler ist),
+  Export und Import, Vergleich und Zusammenfassung vor dem Import.
+- Release 6b, ohne Auswahl wie in 6a: Reiter Wetter und Übersicht in 19
+  Szenarien (`tests/ausgabe-szenarien.js`) gegen die aufgezeichnete Ausgabe von
+  6a (`tests/ausgabe-6a.json`), abgesehen von „Geplant:“ und der Taste „Abfahrt am
+  … ändern …“. Die Aufzeichnung erzeugt `node tests/ausgabe-6a-erzeugen.js` aus
+  dem Git-Stand von 6a; nötig ist das nur, wenn sich die Szenarien ändern.
+- Release 6b, Tagesplan (N8): Auswahl, Karte, Ampel und Kleidung für 17:30–18:30,
+  Fahrtagsende, 2-Stunden-Regel, Hinweis, Verschieben am Vorabend mit Neustart,
+  Vorlagenwechsel, „Rückgängig“, gelöschte Vorlage, Abwesenheit, „Keine Fahrt“,
+  zusätzlicher Fahrtag, unpassende Verschiebung (auch nach Neustart), geänderte
+  Fahrzeiten, „Andere“ mit Grenzen, Vorlagenformular, Eintragen vor und nach
+  Fahrtbeginn mit und ohne Verschiebung, Zählung der Rückmeldungen, Übernahme der
+  Verschiebung von heute aus 6a, 375 pt, Tippflächen, VoiceOver.
 
 Die Tests zur Ansicht „Jetzt“ und zum aktuellen Standort für das Wetter (oben
 unter 4d, 4e, 5c und 5d genannt) sind mit 5e entfallen.
@@ -2629,8 +2763,8 @@ mit Git aus dem Commit `52cd779`; ohne Git wird dieser Teil übersprungen),
 geänderter Service Worker, Wetter beim Start und ohne Netz, seit 5e der nächste
 Fahrtag mit einer Datei aus 5d („aktueller Standort“ gewählt, heute kein
 Fahrtag) mit und ohne Netz, ohne jede Standortabfrage (die Erlaubnis ist
-erteilt, jede Abfrage würde gezählt), die verschobene Abfahrt nach „Neu laden“
-und das Löschen einer Verschiebung von gestern beim Start (die Wetterdienste
+erteilt, jede Abfrage würde gezählt), die Übernahme einer in 6a verschobenen
+Abfahrt von heute und das Löschen einer von gestern beim Start (die Wetterdienste
 antworten dabei mit den Aufzeichnungen aus `tests/`). Dabei prüft
 er jedes Mal, dass die Daten im `localStorage` unverändert bleiben, und lässt
 die Testseite unter dem aktiven Service Worker laufen. Er arbeitet mit einer Kopie der App und einem
@@ -2661,14 +2795,15 @@ fester Reihenfolge; Code, der schon beim Laden läuft, steht nur in
 | `js/wartung.js` | Werkstatt (Berechnung): Fälligkeit (Zeitfenster, Intervall), offene Aufträge, berechnete Standard-Zuordnung, Vorschläge |
 | `js/kalender.js` | Kalenderdatei (`.ics`) zum Termin eines geplanten Auftrags (Zeiten in UTC aus Europe/Berlin, Vorlaufzeit), Stand im Kalender (`imKalender`) |
 | `js/wartung-ansicht.js` | Reiter Wartung (Aktuell \| Verlauf), Wartungsarten (für Einstellungen → Wartungsarten): Aufträge, Termin mit Vorlaufzeit, „In Kalender übernehmen“ (Karte, Fenster, Hinweis auf veralteten Eintrag), Erledigt eintragen, Aufgaben, Mängel, Wartungsarten, Prüfbildschirm nach der Umwandlung auf Version 8 |
-| `js/wetter.js` | Wetter (Logik): Abruf von Open-Meteo, DWD und Bright Sky (Strecke und aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Glätte, Kleidung (Grundlage der Stufe), Wind (Pfeilrichtung und -farbe), Sonnenauf- und -untergang, bestes Abfahrtsfenster, Ansicht für Reiter und Kachel (nächster Fahrtag, heute, weiterer Ort), Vorschau „Abfahrt heute ändern“, Wetter je Eintrag mit Zeitfenster, Rückblick (auch Ergänzen der Werte „beim Fahren“), Ampel und Wind einer gespeicherten Fahrt (seit 5i), Zeitleiste: Achse, Balken „geplant“ und „beste“, Zeile je Viertelstunde (seit 5j) |
+| `js/wetter.js` | Wetter (Logik): Abruf von Open-Meteo, DWD und Bright Sky (Strecke und aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Glätte, Kleidung (Grundlage der Stufe), Wind (Pfeilrichtung und -farbe), Sonnenauf- und -untergang, bestes Abfahrtsfenster, Ansicht für Reiter und Kachel (nächster Fahrtag, heute, weiterer Ort), Vorschau „Abfahrt … ändern“, Wetter je Eintrag mit Zeitfenster, Rückblick (auch Ergänzen der Werte „beim Fahren“), Ampel und Wind einer gespeicherten Fahrt (seit 5i), Zeitleiste: Achse, Balken „geplant“ und „beste“, Zeile je Viertelstunde (seit 5j) |
 | `js/abwesenheit.js` | Abwesenheit (seit 5g): Tage im Zeitraum, Einträge gehen vor, Hinweis „Urlaub bis …“, Abschnitt „Abwesenheiten“ in Fahrten → Einträge, Formular (Überschneidung), Löschen, abwesende Fahrtage für die Statistik |
-| `js/fahrtag.js` | Fahrtag (seit 5e): Fahrtag oder nicht (`istFahrtag`: Wochentag oder zusätzlich, seit 6a), zusätzliche Fahrtage (Angebote, Hinzufügen, Zurücknehmen), nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt „Abfahrt heute ändern“ (Zeitfenster, Grenzen, Abweichung als Text, Hilfsspeicher `radkm-heute-abfahrt`, Ende der Fahrt) |
+| `js/fahrtag.js` | Fahrtag (seit 5e): Fahrtag oder nicht (`istFahrtag`: Wochentag oder zusätzlich, seit 6a), zusätzliche Fahrtage (Angebote, Hinzufügen, Zurücknehmen), nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt (Zeitfenster, Grenzen, Abweichung als Text) |
+| `js/tagesplan.js` | Tagesplan (seit 6b): Zeiten je Vorlage, Plan je Datum, zentrale Funktion `fahrtZeitenAm` für die Zeiten eines Tages, Übernahme der Verschiebung aus 6a, Auswahl „Geplant:“ mit „Andere“ und Hinweisen |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom am Körper, Wind auf Körperhöhe, Fahrgeschwindigkeit, Rechnung je Fahrt (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten und Kartenlinks lesen, Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag über die Gemeinde des DWD |
-| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, Neuberechnung des Eintrags, Weg zum gespeicherten Wetter, Zeitleiste mit Achse, Balken und Antippen eines Felds) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
+| `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Abfahrt … ändern …“ als Fenster von unten mit vier Tasten, Neuberechnung des Eintrags, Weg zum gespeicherten Wetter, Zeitleiste mit Achse, Balken und Antippen eines Felds) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
 | `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (für Fahrten → Einträge), Eintragsansicht (seit 5i jede gespeicherte Fahrt wie die Fahrt-Karte), Eintragsformular, Kilometerstand für ein Datum |
-| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage, Bedienung (Anzeigedauer von „Rückgängig“) |
+| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen (seit 6b mit Zeiten), Fahrtage, Bedienung (Anzeigedauer von „Rückgängig“) |
 | `js/sicherung.js` | Datensicherung: Export, Prüfung vor dem Teilen, Vergleich mit einer Sicherung, Import |
 | `js/oberflaeche.js` | Bausteine der Oberfläche: Fenster, Rückfrage, Meldung, Rückgängig; `zeichnen()`, Reiter, Unterseiten, Umschalter, Wege zu den Einstellungen, Verankern der Reiterleiste |
 | `js/bedienung.js` | Zuordnung der Klicks und Eingaben (`data-action`, `data-change`, `data-input`, `data-enter`) zu den Funktionen |
