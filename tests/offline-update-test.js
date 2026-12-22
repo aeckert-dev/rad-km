@@ -319,15 +319,15 @@ const BEISPIEL = JSON.stringify({
       (await page.evaluate(() => window.__standortAbfragen)) === 0 && omAbrufe.length > 0 && omAbrufe.every(u => u.includes("latitude=51.000,51.100&")),
       "Abfragen: " + (await page.evaluate(() => window.__standortAbfragen)) + ", " + omAbrufe.join(" "));
     pruefe("… die Daten der App bleiben unverändert", (await daten()) === MIT_STANDORT);
-    // Verschobene Abfahrt von heute (nur auf dem Gerät) übersteht „Neu laden“, auch ohne Netz
-    const ABWEICHUNG = await page.evaluate(() => {
+    // Eine Verschiebung von heute aus 6a (Hilfsspeicher) übersteht das Update, auch ohne Netz:
+    // Ab 6b steht sie im Tagesplan, der Hilfsspeicher ist danach gelöscht
+    await page.evaluate(() => {
       const a = { datum: heute(), hinfahrt: null, rueckfahrt: "18:00" };
       localStorage.setItem("radkm-heute-abfahrt", JSON.stringify(a));
       // Letzter Abruf vor drei Stunden
       const c = JSON.parse(localStorage.getItem("radkm-wetter"));
       c.vorhersage.stand = c.warnungen.stand = Date.now() - 3 * 3600 * 1000;
       localStorage.setItem("radkm-wetter", JSON.stringify(c));
-      return JSON.stringify(a);
     });
     wetterNetz = false;
     await serverStoppen();
@@ -337,15 +337,22 @@ const BEISPIEL = JSON.stringify({
     const kachelO = await kachel();
     pruefe("Ohne Netz: der nächste Fahrtag aus dem Zwischenspeicher, mit Ampel und Hinweis auf den Stand",
       /^🌦️ Morgen, /.test(kachelO) && /(grün|gelb|rot)/.test(kachelO) && kachelO.includes("Nicht aktuell"), kachelO);
-    pruefe("… die verschobene Abfahrt bleibt nach „Neu laden“ erhalten und gilt (nur auf dem Gerät, nicht in den Daten)",
-      (await page.evaluate(() => localStorage.getItem("radkm-heute-abfahrt"))) === ABWEICHUNG &&
-      (await page.evaluate(() => abweichungFuer(Date.now()).rueckfahrt)) === "18:00" && !(await daten()).includes("18:00"));
-    pruefe("… keine Standortabfrage, die Daten der App bleiben unverändert", (await page.evaluate(() => window.__standortAbfragen)) === 0 && (await daten()) === MIT_STANDORT);
-    // Eine Abweichung von gestern wird beim Start gelöscht
+    const NACH_UEBERNAHME = await daten();
+    const uebernommen = await page.evaluate(() => ({ hilf: localStorage.getItem("radkm-heute-abfahrt"), gilt: fahrtZeitenAm(heute()).verschoben.rueckfahrt, heute: heute() }));
+    const vergleich = await page.evaluate(alt => { const soll = datenEinlesen(alt), v = datenVergleichen(soll, daten);
+      return { tagesplaene: v.tagesplaene.fehlen.length, andere: Object.keys(v).filter(k => k !== "tagesplaene" && (v[k] === true || (v[k].fehlen && (v[k].fehlen.length || v[k].nurSicherung.length || v[k].geaendert.length)))) }; }, MIT_STANDORT);
+    pruefe("… die in 6a verschobene Abfahrt von heute gilt nach dem Start weiter: im Tagesplan gespeichert, Hilfsspeicher gelöscht",
+      uebernommen.hilf === null && uebernommen.gilt === "18:00" && JSON.stringify(JSON.parse(NACH_UEBERNAHME).tagesplaene) ===
+        JSON.stringify([{ datum: uebernommen.heute, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "18:00" } }]), JSON.stringify(uebernommen));
+    pruefe("… sonst ist nichts an den Daten geändert, keine Standortabfrage", vergleich.tagesplaene === 1 && vergleich.andere.length === 0 && (await page.evaluate(() => window.__standortAbfragen)) === 0, JSON.stringify(vergleich));
+    await page.reload();
+    await nachAntwort();
+    pruefe("… ein zweiter Start übernimmt nichts doppelt und ändert nichts", (await daten()) === NACH_UEBERNAHME);
+    // Eine Verschiebung von gestern wird beim Start gelöscht und nicht übernommen
     await page.evaluate(() => localStorage.setItem("radkm-heute-abfahrt", JSON.stringify({ datum: plusTage(heute(), -1), hinfahrt: "07:00", rueckfahrt: null })));
     await page.reload();
     await nachAntwort();
-    pruefe("Verschiebung von gestern: beim Start gelöscht", (await page.evaluate(() => localStorage.getItem("radkm-heute-abfahrt"))) === null);
+    pruefe("Verschiebung von gestern: beim Start gelöscht, nicht übernommen", (await page.evaluate(() => localStorage.getItem("radkm-heute-abfahrt"))) === null && (await daten()) === NACH_UEBERNAHME);
     await serverStarten(port);
     pruefe("Keine Fehler in der Seite", seitenFehler.length === 0, seitenFehler.join("; "));
 
