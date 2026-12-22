@@ -6978,6 +6978,245 @@ async function start() {
     ablage88.remove();
     Object.assign(w.frameElement.style, rahmen88);
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");
+
+    // -------------------------------------------------------------
+    // 89. Zusätzlicher Fahrtag (N7, Release 6a)
+    // -------------------------------------------------------------
+    abschnitt("89. Zusätzlicher Fahrtag (N7): Angebote „Auch heute fahren“ und „Auch am … fahren“, Zurücknehmen, „Rückgängig“, nächster Fahrtag, Kachel, fehlender Eintrag, Serie, Abwesenheit, ohne Fahrtage, 375 pt");
+    const nowEcht89 = w.Date.now, heuteEcht89 = w.heute, rahmen89 = { width: w.frameElement.style.width, height: w.frameElement.style.height };
+    // Uhr der App stellen; Mi 28.10. ist kein Fahrtag (Fahrtage Mo, Di, Fr)
+    const MI = "2026-10-28", stelle89 = (datum, u) => { w.Date.now = () => zeit(datum, u); w.heute = () => datum; };
+    const daten89 = (zusatz = [], { eintraege = [], abwesenheiten = [], fahrtage = [1, 2, 5], wetter = wetterEinst() } = {}) => {
+      w.eval("wetterWahl = null; fahrtAufgeklappt.clear()");
+      localStorage.removeItem("radkm-test-heute-abfahrt");
+      setze7({ fahrrad: F("2026-01-01", 0), einstellungen: { fahrtage, wetter }, eintraege, abwesenheiten, zusatzFahrtage: zusatz });
+    };
+    const F89 = (datum, km = 14.2) => AE("e" + datum, datum, km, null);
+    const liste89 = () => kopie(w.eval("daten.zusatzFahrtage"));
+    const an89 = (datum, u) => { const a = w.zusatzAngebote(zeit(datum, u)); return [a.heute, a.naechster]; };
+    const n89 = (datum, u) => { const n = w.naechsterFahrtag(zeit(datum, u)); return n && n.datum; };
+    // Inhalt unter den Karten im Reiter: Zeilen und Tasten
+    const zusatz89 = () => [...w.document.querySelectorAll("#inhalt .zusatz > *")].map(x => ohneTags(x.innerHTML));
+    const tippe89 = (aktion, datum) => w.document.querySelector('#inhalt [data-action="' + aktion + '"]' + (datum ? '[data-datum="' + datum + '"]' : "")).click();
+    const reiter89 = () => { w.eval("aktiverTab = 'wetter'; zeichnen()"); return ohneTags(inhaltHtml()); };
+    const ohneGespeichert = () => JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).zusatzFahrtage;
+
+    // --- Heute ---
+    daten89();
+    await laden(ruhig(), undefined, zeit(D, "20:00"));
+    gleich("„Auch heute fahren“ (Mi, kein Fahrtag): vor der Hinfahrt, zwischen den Fahrten und um 16:59 angeboten, ab 17:00 (Ende der Rückfahrt) nicht mehr",
+      ["05:00", "10:00", "16:59", "17:00", "23:59"].map(u => an89(MI, u)[0]), [MI, MI, MI, null, null]);
+    gleich("… an einem Fahrtag (Di) kein Angebot für heute", ["05:00", "18:00"].map(u => an89(D, u)[0]), [null, null]);
+    localStorage.setItem("radkm-test-heute-abfahrt", JSON.stringify({ datum: MI, hinfahrt: null, rueckfahrt: "18:00" }));
+    gleich("… es zählt das geplante Ende, nicht das einer verschobenen Rückfahrt", [an89(MI, "16:59")[0], an89(MI, "17:30")[0]], [MI, null]);
+    daten89([], { abwesenheiten: [AB("a1", MI, MI, "urlaub")] });
+    const mitAbw89 = an89(MI, "05:00")[0];
+    daten89([], { eintraege: [F89(MI, 0)] });
+    const mitKeine89 = an89(MI, "05:00")[0];
+    daten89([], { eintraege: [F89(MI)] });
+    gleich("… kein Angebot bei Abwesenheit, „Keine Fahrt“ oder vorhandener Fahrt", [mitAbw89, mitKeine89, an89(MI, "05:00")[0]], [null, null, null]);
+
+    // Tippen im Reiter: Mi 10:00, die Hinfahrt ist vorbei
+    daten89();
+    await laden(ruhig(), undefined, zeit(D, "20:00"));
+    stelle89(MI, "10:00");
+    let text89 = reiter89();
+    gleich("Reiter Wetter Mi 10:00: unter den Karten von Fr 30.10. beide Angebote", zusatz89(), ["Auch heute fahren", "Auch am Do 29.10. fahren"]);
+    wahr("… vor den amtlichen Warnungen", text89.indexOf("Rückfahrt") < text89.indexOf("Auch heute fahren") && text89.indexOf("Auch heute fahren") < text89.indexOf("Amtliche Warnungen"), text89);
+    const vorher89 = JSON.stringify(kanonisch(w.eval("daten")));
+    w.document.getElementById("inhalt").scrollTop = 200;
+    tippe89("zusatz-hinzufuegen", MI);
+    text89 = ohneTags(inhaltHtml());
+    wahr("Nach dem Tippen: sofort „Heute, Mi 28.10. · zusätzlich“, Hinfahrt eingeklappt „vorbei ›“, Rückfahrt offen mit Kleidung und „Abfahrt heute ändern …“",
+      /Heute, Mi 28\.10\. · zusätzlich Hinfahrt 06:00–07:00 · vorbei › Rückfahrt 16:00–17:00 grün/.test(text89) && text89.includes("👕 Kleidung") &&
+      !!w.document.querySelector('#inhalt [data-action="abfahrt-aendern"][data-art="rueckfahrt"]') && w.document.getElementById("inhalt").scrollTop === 0, text89);
+    gleich("… gespeichert, Meldung mit „Rückgängig“; darunter „Zusätzlicher Fahrtag … · zurücknehmen“ und nur noch das Angebot ab morgen",
+      [ohneGespeichert(), toast(), zusatz89()],
+      [[MI], ["Heute, Mi 28.10. ist zusätzlicher Fahrtag", true], ["Zusätzlicher Fahrtag: Mi 28.10. · zurücknehmen", "Auch am Do 29.10. fahren"]]);
+    gleich("… Kachel der Übersicht zeigt heute (nur noch die Rückfahrt)", ohneTags(w.wetterKachel(zeit(MI, "10:00"))).startsWith("🌦️ Heute, Mi 28.10. · Rück grün"), true);
+    w.document.querySelector('#inhalt [data-action="abfahrt-aendern"][data-art="rueckfahrt"]').click();
+    w.document.querySelector('#fensterinhalt [data-action="abfahrt-schritt"][data-min="60"]').click();
+    w.document.querySelector('#fensterinhalt [data-action="abfahrt-uebernehmen"]').click();
+    await warten(0);
+    wahr("„Abfahrt heute ändern“ gilt auch am zusätzlichen Fahrtag (Rückfahrt 17:00–18:00); Fahrtag bis zum verschobenen Ende",
+      ohneTags(inhaltHtml()).includes("Rückfahrt 17:00–18:00 ⏰ Abfahrt heute 17:00 statt 16:00") && n89(MI, "17:30") === MI && n89(MI, "18:00") === "2026-10-30", ohneTags(inhaltHtml()));
+    localStorage.removeItem("radkm-test-heute-abfahrt");
+    // Rückgängig und Zurücknehmen am selben Tag
+    daten89();
+    reiter89();
+    tippe89("zusatz-hinzufuegen", MI);
+    w.document.getElementById("toast-knopf").click();
+    gleich("„Rückgängig“ nach dem Hinzufügen: alle Daten wie vorher, wieder beide Angebote", [JSON.stringify(kanonisch(w.eval("daten"))) === vorher89, zusatz89()],
+      [true, ["Auch heute fahren", "Auch am Do 29.10. fahren"]]);
+    tippe89("zusatz-hinzufuegen", MI);
+    tippe89("zusatz-zuruecknehmen", MI);
+    gleich("Zurücknehmen am selben Tag: Liste leer, Meldung mit „Rückgängig“, wieder Fr 30.10. und „Auch heute fahren“",
+      [ohneGespeichert(), toast(), n89(MI, "10:00"), zusatz89()], [[], ["Zusätzlicher Fahrtag Mi 28.10. zurückgenommen", true], "2026-10-30", ["Auch heute fahren", "Auch am Do 29.10. fahren"]]);
+    w.document.getElementById("toast-knopf").click();
+    gleich("… „Rückgängig“ nach dem Zurücknehmen stellt ihn wieder her", ohneGespeichert(), [MI]);
+    daten89([MI], { eintraege: [F89(MI)] });
+    reiter89();
+    gleich("Ist heute eine Fahrt eingetragen, verschwindet „zurücknehmen“ für heute", [zusatz89(), liste89()], [["Auch am Do 29.10. fahren"], [MI]]);
+    // Nach der Rückfahrt: „Heute“ bis 2 Stunden danach voreingestellt, bis 24:00 erreichbar
+    daten89([MI]);
+    gleich("Umschalter: Mi 17:00 „Heute · Mi 28.10. | Nächster · Fr 30.10.“, ab 19:00 „Nächster“, um 00:00 weg",
+      [umschalterText(MI, "17:00"), auswahlBei(MI, "19:00"), auswahlBei("2026-10-29", "00:00")],
+      [["Heute Mi 28.10. *", "Nächster Fr 30.10."], [["heute", "naechster"], "naechster"], [["naechster"], "naechster"]]);
+    wahr("… auch dort „Heute, Mi 28.10. · zusätzlich“", ohneTags(w.bildWetter(zeit(MI, "17:30"))).includes("Heute, Mi 28.10. · zusätzlich Hinfahrt"), ohneTags(w.bildWetter(zeit(MI, "17:30"))));
+    // Veraltete Ansicht: um 16:59 gezeichnet, um 17:05 getippt
+    daten89();
+    stelle89(MI, "16:59");
+    reiter89();
+    stelle89(MI, "17:05");
+    tippe89("zusatz-hinzufuegen", MI);
+    gleich("Angebot inzwischen abgelaufen (16:59 gezeichnet, 17:05 getippt): nichts geändert, Hinweis ohne „Rückgängig“, Ansicht aktuell",
+      [liste89(), toast(), zusatz89()], [[], ["Nicht mehr möglich – Ansicht aktualisiert", false], ["Auch am Do 29.10. fahren"]]);
+
+    // --- Ab morgen ---
+    daten89();
+    gleich("„Auch am … fahren“ (Fahrtage Mo, Di, Fr) von So bis Sa: Mi, Mi, Mi, Do, Sa, Sa, So",
+      ["2026-10-25", "2026-10-26", D, MI, "2026-10-29", "2026-10-30", "2026-10-31"].map(d => an89(d, "12:00")[1]),
+      [MI, MI, MI, "2026-10-29", "2026-10-31", "2026-10-31", "2026-11-01"]);
+    daten89([], { fahrtage: [1, 2, 3, 4, 5, 6] });
+    const monat89 = [an89("2026-10-31", "12:00")[1], an89("2026-11-01", "12:00")[1]];
+    daten89([], { fahrtage: [3, 4] });
+    gleich("… über den Monatswechsel (Sa 31.10. → So 01.11., So 01.11. → So 08.11.) und den Jahreswechsel (Do 31.12. → Fr 01.01.)",
+      [monat89, an89("2026-12-31", "12:00")[1], an89("2026-12-29", "12:00")[1]], [["2026-11-01", "2026-11-08"], "2027-01-01", "2027-01-01"]);
+    daten89([], { eintraege: [F89("2026-10-29", 0)], abwesenheiten: [AB("a1", MI, MI, "krank"), AB("a2", "2026-10-31", "2026-11-04")] });
+    gleich("… Abwesenheit und „Keine Fahrt“ werden übersprungen (Mi krank, Do keine Fahrt, Sa–Mi abwesend → Do 05.11.)", an89(D, "12:00")[1], "2026-11-05");
+    daten89([], { fahrtage: [1, 2, 3, 4, 5, 6, 7] });
+    gleich("Alle Wochentage sind Fahrtage: kein Angebot und kein leerer Bereich", [an89(MI, "05:00"), w.zusatzFahrtageHtml(zeit(MI, "05:00"))], [[null, null], ""]);
+
+    // --- Mehrere, nächster Fahrtag, Kachel ---
+    daten89();
+    stelle89(D, "18:00");
+    reiter89();
+    tippe89("zusatz-hinzufuegen", MI);
+    const nach1 = [toast()[0], zusatz89()];
+    tippe89("zusatz-hinzufuegen", "2026-10-29");
+    gleich("Mehrere zusätzliche Fahrtage (Di 18:00: erst Mi, dann Do): je eine Zeile, das Angebot rückt weiter; sortiert gespeichert",
+      [nach1, zusatz89(), ohneGespeichert()],
+      [["Mi 28.10. ist zusätzlicher Fahrtag", ["Zusätzlicher Fahrtag: Mi 28.10. · zurücknehmen", "Auch am Do 29.10. fahren"]],
+        ["Zusätzlicher Fahrtag: Mi 28.10. · zurücknehmen", "Zusätzlicher Fahrtag: Do 29.10. · zurücknehmen", "Auch am Sa 31.10. fahren"], [MI, "2026-10-29"]]);
+    gleich("Nächster Fahrtag: Di 18:00 → Mi, Mi 17:00 → Do, Do 17:00 → Fr", [n89(D, "18:00"), n89(MI, "17:00"), n89("2026-10-29", "17:00")], [MI, "2026-10-29", "2026-10-30"]);
+    const titel89 = (d, u) => { const n = w.naechsterFahrtag(zeit(d, u)); return [w.fahrtagTitel(n), w.fahrtagKurz(n)]; };
+    gleich("Überschrift mit „zusätzlich“ (heute, morgen, vorläufig, später), beim eingestellten Fahrtag ohne; Kachel ohne den Zusatz",
+      [titel89(MI, "05:00"), titel89(D, "18:00"), titel89(MI, "17:00"), titel89("2026-10-29", "17:00")],
+      [["Heute, Mi 28.10. · zusätzlich", "Heute, Mi 28.10."], ["Morgen, Mi 28.10. · zusätzlich", "Morgen, Mi 28.10."],
+        ["Morgen, Do 29.10. · zusätzlich", "Morgen, Do 29.10."], ["Morgen, Fr 30.10.", "Morgen, Fr 30.10."]]);
+    daten89(["2026-10-31"], { eintraege: [F89("2026-10-30", 0)] });
+    gleich("… „Sa 31.10. · in 3 Tagen · zusätzlich · vorläufig“", titel89(MI, "18:00")[0], "Sa 31.10. · in 3 Tagen · zusätzlich · vorläufig");
+    daten89(["2026-10-31"]);
+    stelle89(D, "10:00");
+    text89 = reiter89();
+    gleich("Zeile steht da, auch wenn vorher noch ein anderer Fahrtag kommt (Di 10:00: heute Di, zusätzlich Sa)", [text89.includes("Heute, Di 27.10. Hinfahrt"), zusatz89()],
+      [true, ["Zusätzlicher Fahrtag: Sa 31.10. · zurücknehmen", "Auch am Mi 28.10. fahren"]]);
+    gleich("„zurücknehmen“ mit Datum für VoiceOver", w.document.querySelector('#inhalt [data-action="zusatz-zuruecknehmen"]').getAttribute("aria-label"), "zurücknehmen: zusätzlicher Fahrtag Sa 31.10.");
+    daten89(["2026-10-21", MI]);
+    gleich("Vergangene zusätzliche Fahrtage bleiben gespeichert, stehen aber nicht mehr in der Liste", [w.zusatzGeplant(D).map(z => z.datum), liste89()], [[MI], ["2026-10-21", MI]]);
+
+    // --- Vorrang: Abwesenheit und „Keine Fahrt“ ---
+    daten89([MI, "2026-10-29"], { abwesenheiten: [AB("a1", MI, MI, "urlaub")], eintraege: [F89("2026-10-29", 0)] });
+    stelle89(D, "18:00");
+    reiter89();
+    gleich("Abwesenheit und „Keine Fahrt“ gehen vor (nächster Fahrtag Fr); die Tage bleiben mit Grund in der Liste",
+      [n89(D, "18:00"), zusatz89()],
+      ["2026-10-30", ["Zusätzlicher Fahrtag: Mi 28.10. (Urlaub) · zurücknehmen", "Zusätzlicher Fahrtag: Do 29.10. (keine Fahrt) · zurücknehmen", "Auch am Sa 31.10. fahren"]]);
+    gleich("… Gründe der Abwesenheit: Dienstreise, krank, abwesend (sonstiges bzw. ohne Angabe)", ["dienstreise", "krank", "sonstiges", null].map(g => {
+      daten89([MI], { abwesenheiten: [AB("a1", MI, MI, g)] }); return w.zusatzGeplant(D)[0].grund; }), ["Dienstreise", "krank", "abwesend", "abwesend"]);
+    daten89([MI], { abwesenheiten: [AB("a1", MI, MI, "urlaub")] });
+    w.frage = async () => true;
+    await w.abwesenheitLoeschen("a1");
+    gleich("Abwesenheit gelöscht: der zusätzliche Fahrtag gilt wieder", [n89(D, "18:00"), w.zusatzGeplant(D)], [MI, [{ datum: MI, grund: null }]]);
+    daten89([MI], { abwesenheiten: [AB("a1", "2026-10-28", "2026-10-29", "urlaub")] });
+    gleich("Abwesenheit nur über einen zusätzlichen Fahrtag: Hinweis „Urlaub bis …“ beim nächsten Fahrtag, zählt als 1 Fahrtag",
+      [w.naechsterFahrtag(zeit(D, "18:00")).abwesenheit.id, w.fahrtageImZeitraum(MI, "2026-10-29").fahrtage, w.abwesendeFahrtage("2026-10-29").map(w.abwesendText)],
+      ["a1", 1, ["2026: 1 Fahrtag abwesend (Urlaub 1)"]]);
+
+    // --- Hinweis „Fahrtag ohne Eintrag“ ---
+    daten89([MI]);
+    gleich("„Fahrtag ohne Eintrag“ am zusätzlichen Fahrtag: heute ab 18:00 und danach; nicht vor 18:00, nicht mit Eintrag",
+      [w.fehlendeFahrtage(MI, 17 * 60).includes(MI), w.fehlendeFahrtage(MI, 18 * 60).includes(MI), w.fehlendeFahrtage("2026-11-02", 0).includes(MI),
+        (daten89([MI], { eintraege: [F89(MI, 0)] }), w.fehlendeFahrtage("2026-11-02", 0).includes(MI))], [false, true, true, false]);
+
+    // --- Serie: zusätzlicher Fahrtag mit Fahrt verlängert, ohne Fahrt beendet er sie nicht ---
+    const serie89 = (zusatz, tage, opt = {}) => { daten89(zusatz, Object.assign({}, opt, { eintraege: tage.map(t => Array.isArray(t) ? F89(t[0], t[1]) : F89(t)) })); return w.laengsteSerie("2026-10-19", "2026-11-02"); };
+    const FEST = ["2026-10-26", D, "2026-10-30"]; // Mo, Di, Fr
+    gleich("Serie: Mo, Di, Fr gefahren = 3; Mi gefahren ohne zusätzlichen Fahrtag = 3, als zusätzlicher Fahrtag = 4",
+      [serie89([], FEST), serie89([], [...FEST, MI]), serie89([MI], [...FEST, MI])], [3, 3, 4]);
+    gleich("… zusätzlicher Fahrtag ohne Eintrag bzw. mit „Keine Fahrt“ bzw. abwesend beendet sie nicht (3)",
+      [serie89([MI], FEST), serie89([MI], [...FEST, [MI, 0]]), serie89([MI], FEST, { abwesenheiten: [AB("a1", MI, MI, "krank")] })], [3, 3, 3]);
+    gleich("… ein eingestellter Fahrtag ohne Fahrt beendet sie weiter (Di fehlt: Mo | Fr = 1; mit Mi zusätzlich gefahren 2)",
+      [serie89([], ["2026-10-26", "2026-10-30"]), serie89([MI], ["2026-10-26", MI, "2026-10-30"])], [1, 2]);
+    gleich("… Mittwoch nachträglich als Fahrtag eingestellt (Tag gilt doppelt): normale Regel, ohne Fahrt beendet er die Serie (2), mit Fahrt zählt er einmal (4)",
+      [serie89([MI], FEST, { fahrtage: [1, 2, 3, 5] }), serie89([MI], [...FEST, MI], { fahrtage: [1, 2, 3, 5] })], [2, 4]);
+    gleich("… ohne eingestellte Fahrtage: nur zusätzliche mit Fahrt zählen (Mi, Do und Sa gefahren, Fr zusätzlich ohne Fahrt, So „Keine Fahrt“ = 3), ohne zusätzliche 0",
+      [serie89([MI, "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01"], [MI, "2026-10-29", "2026-10-31", ["2026-11-01", 0]], { fahrtage: [] }), serie89([], [MI], { fahrtage: [] })], [3, 0]);
+    const statistik89 = (zusatz, opt) => { serie89(zusatz, [MI], opt); w.heute = () => "2026-11-02"; w.eval("aktiverTab = 'fahrten'; fahrtenAnsicht = 'statistik'; zeichnen()");
+      return [w.document.querySelector("#inhalt .tabelle tbody tr").lastElementChild.textContent, ohneTags(inhaltHtml())]; };
+    const st89 = [statistik89([], { fahrtage: [] })[0], statistik89([MI], { fahrtage: [] })[0]], text89s = statistik89([MI], {})[1];
+    gleich("Statistik, Spalte „Serie“ ohne eingestellte Fahrtage: „–“, mit gefahrenem zusätzlichem Fahrtag 1", st89, ["–", "1"]);
+    wahr("… Erklärtext nennt zusätzliche Fahrtage", text89s.includes("andere Wochentage unterbrechen sie nicht. Ein zusätzlicher Fahrtag verlängert sie mit Fahrt und unterbricht sie ohne Fahrt nicht."), text89s);
+    w.eval("fahrtenAnsicht = 'eintraege'");
+
+    // --- Doppelt: der Wochentag wird nachträglich Fahrtag ---
+    daten89([MI], { fahrtage: [1, 2, 3, 5] });
+    const doppelt89 = [n89(D, "18:00"), titel89(D, "18:00")[0], w.zusatzGeplant(D), w.fahrtageImZeitraum(MI, MI).fahrtage, w.fehlendeFahrtage("2026-10-29", 0).filter(d => d === MI).length, liste89()];
+    w.eval("daten.einstellungen.fahrtage = [1, 2, 5]");
+    gleich("Mittwoch selbst Fahrtag: Tag zählt einmal, ohne „zusätzlich“ und ohne Zeile, bleibt gespeichert; Mittwoch wieder abgewählt: gilt weiter als zusätzlich",
+      [doppelt89, titel89(D, "18:00")[0], w.zusatzGeplant(D).length], [[MI, "Morgen, Mi 28.10.", [], 1, 1, [MI]], "Morgen, Mi 28.10. · zusätzlich", 1]);
+
+    // --- Angebote ohne Fahrtage, ohne Fahrtag in Sicht, außerhalb der Vorhersage ---
+    daten89([], { fahrtage: [] });
+    await laden(ruhig(), undefined, zeit(D, "20:00"));
+    stelle89(MI, "10:00");
+    text89 = reiter89();
+    gleich("Ohne eingestellte Fahrtage: Hinweis „Keine Fahrtage eingestellt“ und beide Angebote", [text89.includes("Keine Fahrtage eingestellt"), zusatz89()], [true, ["Auch heute fahren", "Auch am Do 29.10. fahren"]]);
+    tippe89("zusatz-hinzufuegen", MI);
+    text89 = ohneTags(inhaltHtml());
+    wahr("… nach „Auch heute fahren“: Heute mit Karten, kein Hinweis mehr; Kachel ebenso",
+      text89.includes("Heute, Mi 28.10. · zusätzlich Hinfahrt") && !text89.includes("Keine Fahrtage") && ohneTags(w.wetterKachel(zeit(MI, "10:00"))).startsWith("🌦️ Heute, Mi 28.10."), text89);
+    gleich("… nach der Rückfahrt bleibt „Heute“ bis 24:00 erreichbar (2 Stunden voreingestellt), obwohl kein Fahrtag mehr folgt; am Do wieder „Keine Fahrtage eingestellt“",
+      [auswahlBei(MI, "17:00"), auswahlBei(MI, "19:00"), n89(MI, "17:00"), w.wetterAnsicht(zeit("2026-10-29", "08:00")).fahrtageLeer],
+      [[["heute", "naechster"], "heute"], [["heute", "naechster"], "naechster"], null, true]);
+    daten89(["2026-10-21"], { fahrtage: [] });
+    gleich("… nur vergangene zusätzliche Fahrtage: kein nächster Fahrtag", n89(MI, "10:00"), null);
+    daten89(["2026-10-31"], { fahrtage: [] });
+    gleich("… ein kommender zusätzlicher Fahrtag gilt auch ohne eingestellte Fahrtage", n89(MI, "10:00"), "2026-10-31");
+    // Alle Montage des nächsten Jahres „Keine Fahrt“
+    const montage89 = Array.from({ length: 56 }, (_, i) => F89(plusTageT("2026-10-26", 7 * i), 0));
+    daten89([], { fahrtage: [1], eintraege: montage89 });
+    text89 = reiter89();
+    gleich("Kein Fahrtag in Sicht: beide Angebote", [text89.includes("Kein Fahrtag in Sicht"), zusatz89()], [true, ["Auch heute fahren", "Auch am Do 29.10. fahren"]]);
+    daten89([], { eintraege: ["2026-10-30", "2026-11-02", "2026-11-03", "2026-11-06"].map(d => F89(d, 0)) });
+    text89 = reiter89();
+    gleich("Nächster Fahrtag außerhalb der Vorhersage (Mo 09.11.): beide Angebote", [text89.includes("Die Vorhersage für Mo 09.11. gibt es ab Mo 02.11."), zusatz89()], [true, ["Auch heute fahren", "Auch am Do 29.10. fahren"]]);
+    // Weiterer Ort und ohne Orte: keine Angebote
+    daten89([], { wetter: wetterEinst({ weitererOrt: { name: "Ferienort", lat: 47.5, lon: 11, aktiv: true } }) });
+    await laden(ruhigDrei(), undefined, zeit(D, "20:00"));
+    reiter89();
+    const mitOrt89 = zusatz89().length;
+    w.wetterWahlSetzen("ort");
+    gleich("Weiterer Ort gewählt: ohne Angebote (beim nächsten Fahrtag mit)", [mitOrt89, zusatz89()], [2, []]);
+
+    // --- Ansicht bei 375 pt ---
+    daten89(["2026-10-29", "2026-10-31"], { abwesenheiten: [AB("a1", "2026-10-31", "2026-10-31", "dienstreise")] });
+    await laden(ruhig(), undefined, zeit(D, "20:00"));
+    Object.assign(w.frameElement.style, { width: "375px", height: "812px" });
+    reiter89();
+    const block89 = w.document.querySelector("#inhalt .zusatz"), rand89 = block89.getBoundingClientRect();
+    const alle89 = [...block89.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+    gleich("Bei 375 pt: nichts läuft über den Rand, alle Schaltflächen mindestens 44 pt hoch, Angebote untereinander über die ganze Breite",
+      [w.document.getElementById("inhalt").scrollWidth <= w.document.getElementById("inhalt").clientWidth, alle89.length,
+        alle89.every(r => r.left >= rand89.left - 0.5 && r.right <= rand89.right + 0.5 && r.height >= 44), alle89.slice(-2).every(r => Math.abs(r.width - rand89.width) < 1)],
+      [true, 4, true, true]);
+    w.meldungAus();
+    Object.assign(w.frameElement.style, rahmen89);
+    w.Date.now = nowEcht89;
+    w.heute = heuteEcht89;
+    daten89();
+    wetterLeeren();
+    w.eval("aktiverTab = 'uebersicht'; zeichnen()");
   } catch (e) {
     zeile(false, "Unerwarteter Fehler: " + e.message, e.stack);
   } finally {

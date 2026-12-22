@@ -967,8 +967,9 @@ function wetterAnsicht(jetzt = Date.now()) {
   if (n0) {
     const orteDaten = v ? v.orte.slice(0, n0) : null;
     const warnungen = wa ? warnungenZusammen({ orte: wa.orte.slice(0, n0) }, orte) : [];
-    a.fahrtageLeer = !daten.einstellungen.fahrtage.length;
     a.naechster = naechsterFahrtag(jetzt, w, daten.einstellungen.fahrtage, abw);
+    // Keine Fahrtage eingestellt und (ab 6a) auch kein zusätzlicher Fahrtag in Sicht
+    a.fahrtageLeer = !daten.einstellungen.fahrtage.length && !a.naechster;
     if (a.naechster && a.naechster.inVorhersage) a.naechsterTag = fahrtagAnsicht(a.naechster.datum, h, orte, orteDaten, warnungen, jetzt, w, abw);
     a.quellenStrecke = quellen(g => g && g.slice(0, n0));
   }
