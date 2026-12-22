@@ -63,8 +63,8 @@ function vorlageZielHtml(f = formVorlage) {
   if (z && !zielGilt(z)) html += '<div class="feldhinweis">Das Zwischenziel gilt, sobald Wohn- und Arbeitsort festgelegt sind.</div>';
   else if (z) {
     // In der Reihenfolge der Rückfahrt
-    html += [...w.wegpunkte].reverse().map(p => { const lage = wegpunktLage(z, p.id);
-      return '<div class="v-wegpunkt"><div class="klein">Wegpunkt ' + esc(p.name) + '</div><div class="umschalter" role="group" aria-label="Wegpunkt ' + esc(p.name) + '">' +
+    html += (w.wegpunkte.length ? '<div class="feldhinweis">Wo liegen deine Wegpunkte auf diesem Heimweg?</div>' : "") + [...w.wegpunkte].reverse().map(p => { const lage = wegpunktLage(z, p.id);
+      return '<div class="v-wegpunkt"><div class="klein" aria-hidden="true">' + esc(p.name) + '</div><div class="umschalter" role="group" aria-label="' + esc(p.name) + '">' +
         [["vor", "vor dem Termin"], ["nach", "nach dem Termin"], ["nicht", "nicht"]].map(([wert, text]) =>
           '<button type="button" data-action="vorlage-wegpunkt" data-id="' + esc(p.id) + '" data-wert="' + wert + '" aria-pressed="' + (lage === wert) + '"' + (lage === wert ? ' class="aktiv"' : "") + '>' + text + '</button>').join("") + '</div></div>'; }).join("") +
       '<div class="feldhinweis">Teil 1: ' + esc(weg(0, z)) + '<br>Teil 2: ' + esc(weg(1, z)) + '</div>';

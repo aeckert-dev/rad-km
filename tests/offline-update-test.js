@@ -5,7 +5,8 @@
 // Version, Hinweis "Neue Version verfügbar", "Neu laden", Wetter mit und ohne
 // Netz, den nächsten Fahrtag ohne Standortabfrage (seit 5e, mit und ohne Netz),
 // die verschobene Abfahrt nach "Neu laden", den Übergang von Release 5a.1 (eine
-// Datei) auf die aufgeteilte App – und prüft
+// Datei) auf die aufgeteilte App und das Update von 6b mit Tagesplänen und
+// gespeichertem Wetter – und prüft
 // dabei jedes Mal, dass die Daten im localStorage unverändert bleiben.
 // Die App besteht aus index.html, css/ und js/; der Service Worker hält immer
 // einen vollständigen Satz derselben Version bereit.
@@ -39,6 +40,8 @@ fs.cpSync(path.join(REPO, "tests"), path.join(ORDNER, "tests"), { recursive: tru
 const DATEIEN = JSON.parse(/const DATEIEN = (\[[^\]]*\]);/.exec(fs.readFileSync(path.join(REPO, "sw.js"), "utf8"))[1]);
 // Release 5a.1 (letzte Fassung als eine Datei) für den Test des Übergangs
 const ALT_COMMIT = "52cd779";
+// Release 6b (Daten der Version 16) für das Update auf 6c mit Tagesplänen und Wetter
+const COMMIT_6B = "2aefb00";
 
 // Webserver wie GitHub Pages: /rad-km/… , max-age=600, ETag, 304
 const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json" };
@@ -343,7 +346,7 @@ const BEISPIEL = JSON.stringify({
       return { tagesplaene: v.tagesplaene.fehlen.length, andere: Object.keys(v).filter(k => k !== "tagesplaene" && (v[k] === true || (v[k].fehlen && (v[k].fehlen.length || v[k].nurSicherung.length || v[k].geaendert.length)))) }; }, MIT_STANDORT);
     pruefe("… die in 6a verschobene Abfahrt von heute gilt nach dem Start weiter: im Tagesplan gespeichert, Hilfsspeicher gelöscht",
       uebernommen.hilf === null && uebernommen.gilt === "18:00" && JSON.stringify(JSON.parse(NACH_UEBERNAHME).tagesplaene) ===
-        JSON.stringify([{ datum: uebernommen.heute, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "18:00" } }]), JSON.stringify(uebernommen));
+        JSON.stringify([{ datum: uebernommen.heute, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: "18:00", rueckfahrt2: null } }]), JSON.stringify(uebernommen));
     pruefe("… sonst ist nichts an den Daten geändert, keine Standortabfrage", vergleich.tagesplaene === 1 && vergleich.andere.length === 0 && (await page.evaluate(() => window.__standortAbfragen)) === 0, JSON.stringify(vergleich));
     await page.reload();
     await nachAntwort();
@@ -422,6 +425,68 @@ const BEISPIEL = JSON.stringify({
         await ctx.close();
       }
       appKopieren();
+    }
+
+    // 10. Update von 6b (Daten der Version 16 ohne „rueckfahrt2“): Tagespläne mit
+    //     verschobener Abfahrt für heute und morgen und das von 6b gespeicherte
+    //     Wetter gelten nach dem Update weiter, auch ohne Netz
+    const git = (...a) => execFileSync("git", ["-C", REPO, ...a], { stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1e8 });
+    let dateien6b = null;
+    try { dateien6b = String(git("ls-tree", "-r", "--name-only", COMMIT_6B, "index.html", "sw.js", "css", "js")).trim().split("\n"); } catch (e) { /* kein Git */ }
+    if (!dateien6b) {
+      console.log("– Update von 6b übersprungen: Git oder Commit " + COMMIT_6B + " nicht verfügbar");
+    } else {
+      const ctx = await browser.newContext(), p = await ctx.newPage(), fehler = [];
+      p.on("pageerror", e => fehler.push(e.message));
+      let netz = true;
+      await ctx.route(/^https:\/\/(api\.open-meteo\.com|maps\.dwd\.de|api\.brightsky\.dev)\//, route => {
+        const u = route.request().url();
+        return !netz ? route.abort("internetdisconnected") : route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" },
+          body: JSON.stringify(u.includes("open-meteo") ? om : aufnahme(u.includes("Warngebiete") ? "wetter-dwd-gebiet.json" : "wetter-dwd-leer.json")) });
+      });
+      fs.rmSync(path.join(ORDNER, "js"), { recursive: true });
+      fs.mkdirSync(path.join(ORDNER, "js"));
+      dateien6b.forEach(d => fs.writeFileSync(path.join(ORDNER, d), git("show", COMMIT_6B + ":" + d)));
+      await p.goto(url);
+      await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10000 });
+      await p.evaluate(text => {
+        const d = JSON.parse(text), plan = (n, art, r) => ({ datum: plusTage(heute(), n), art, vorlageId: art === "vorlage" ? "v2" : null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: r } });
+        d.vorlagen.push({ id: "v2", name: "Arbeit + Termin", km: 16, arbeitsweg: true, zeiten: { hinfahrt: null, rueckfahrt: [{ abfahrt: "17:30", dauer: 45 }] } });
+        daten = datenEinlesen(JSON.stringify(Object.assign(d, { version: 16, tagesplaene: [plan(0, "arbeit", "18:15"), plan(1, "vorlage", "17:45")] })));
+        speichern(); localStorage.removeItem("radkm-wetter");
+      }, MIT_ORTEN);
+      await p.reload();
+      await p.waitForFunction(() => !!localStorage.getItem("radkm-wetter"), null, { timeout: 10000 }).catch(() => {});
+      await warten(800);
+      netz = false;
+      const jetzt = await p.evaluate(() => Date.now());
+      // Zeiten beider Tage und Bewertung beider Fahrten aus dem gespeicherten Wetter zu festen Zeitpunkten
+      const lage = () => p.evaluate(t => ({ zeiten: [0, 1].map(n => { const z = fahrtZeitenAm(plusTage(isoAusDate(new Date(t)), n)); return [z.hinfahrt.von, z.rueckfahrt.von, z.rueckfahrt.bis, z.rueckfahrt.geplanteAbfahrt]; }),
+        wetter: (a => (a.naechsterTag || { fahrten: [] }).fahrten.map(f => f.bewertung))(wetterAnsicht(t)), speicher: localStorage.getItem("radkm-wetter").length }), jetzt);
+      const stand = () => p.evaluate(() => [APP_VERSION, JSON.parse(localStorage.getItem("radkm-daten"))]);
+      const vor = await lage(), [vVor, dVor] = await stand();
+      fs.rmSync(path.join(ORDNER, "js"), { recursive: true });
+      appKopieren();
+      await p.reload();
+      await p.waitForSelector('[data-action="neu-laden"]', { timeout: 8000 }).catch(() => {});
+      await p.reload();
+      await p.waitForSelector('[data-action="neu-laden"]', { timeout: 8000 }).catch(() => {});
+      await Promise.all([p.waitForNavigation(), p.click('[data-action="neu-laden"]')]);
+      await warten(800);
+      await p.reload();
+      await warten(1000);
+      await serverStoppen();
+      await p.reload();
+      await warten(800);
+      const nach = await lage(), [vNach, dNach] = await stand();
+      pruefe("Update 6b → " + VERSION + ": verschobene Abfahrten für heute (Arbeit) und morgen („Arbeit + Termin“) aus Version 16 gelten unverändert, auch ohne Netz",
+        vVor === "6b" && vNach === VERSION && dVor.version === 16 && !("rueckfahrt2" in dVor.tagesplaene[0].verschoben) && nach.zeiten[0][1] === "18:15" && nach.zeiten[1][1] === "17:45" && nach.zeiten[1][3] === "17:30" &&
+        JSON.stringify(vor.zeiten) === JSON.stringify(nach.zeiten), JSON.stringify({ vVor, vNach, vor: vor.zeiten, nach: nach.zeiten }));
+      pruefe("… das von 6b gespeicherte Wetter ist ohne Netz weiter lesbar, mit denselben Bewertungen", vor.wetter.length === 2 && vor.wetter.every(Boolean) && JSON.stringify(vor.wetter) === JSON.stringify(nach.wetter) && vor.speicher === nach.speicher,
+        JSON.stringify({ vor: vor.wetter.map(b => b && b.farbe), nach: nach.wetter.map(b => b && b.farbe), speicher: [vor.speicher, nach.speicher] }));
+      pruefe("… Daten unverändert, keine Fehler in der Seite", JSON.stringify(dVor) === JSON.stringify(dNach) && fehler.length === 0, fehler.join("; "));
+      await serverStarten(port);
+      await ctx.close();
     }
   } catch (e) {
     pruefe("Unerwarteter Fehler: " + e.message, false, e.stack);
