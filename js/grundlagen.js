@@ -19,15 +19,18 @@ const LETZTE_ORTE_SCHLUESSEL = TESTMODUS ? "radkm-test-letzte-orte" : "radkm-let
 // Verschobene Abfahrt von heute („Abfahrt heute ändern“, ab 5e; bis 5h „Heute später los“): nur auf dem Gerät, nicht in der Sicherung
 const ABWEICHUNG_SCHLUESSEL = TESTMODUS ? "radkm-test-heute-abfahrt" : "radkm-heute-abfahrt";
 // Version der App (wird in den Einstellungen und in der Sicherung angezeigt)
-const APP_VERSION = "5j";
+const APP_VERSION = "6a";
 // Aktuelle Version des Datenmodells. Bei Änderungen am Aufbau erhöhen
 // und unten in MIGRATIONEN eine Umwandlung ergänzen.
-const DATEN_VERSION = 14;
+const DATEN_VERSION = 15;
 const EXPORT_ERINNERUNG_TAGE = 30;
 // Prognosen erst, wenn seit dem Startdatum so viele Tage vergangen sind
 const PROGNOSE_MIN_TAGE = 7;
 // So lange (ms) wird nach dem Löschen "Rückgängig" angeboten
 const RUECKGAENGIG_MS = 12000;
+// Anzeigedauer von "Rückgängig" in Sekunden (ab Version 15, W17): wählbare Stufen und Vorgabe
+const RUECKGAENGIG_STUFEN = [5, 8, 12, 20, 30];
+const STANDARD_RUECKGAENGIG = 12;
 // Übliche Fahrtage bei einer Neuinstallation: 1 = Montag … 7 = Sonntag
 const STANDARD_FAHRTAGE = [1, 2, 5];
 // Standard-Zuordnung einer Aufgabe: der nächste offene Auftrag einer Inspektion
