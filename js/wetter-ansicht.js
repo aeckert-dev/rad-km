@@ -72,7 +72,7 @@ function bildWetter(jetzt = Date.now()) {
   } else if (!a.naechsterTag) {
     // Außerhalb der 8 Tage der Vorhersage
     html += '<h2 style="margin-top:8px">' + esc(fahrtagTitel(a.naechster)) + '</h2>' + abwesenheitHinweisHtml(a.naechster, jetzt) +
-      '<div class="hinweis info">🕔 ' + esc(vorhersageAbText(a.naechster)) + '</div>';
+      tagesplanHtml(fahrtZeitenAm(a.naechster.datum)) + '<div class="hinweis info">🕔 ' + esc(vorhersageAbText(a.naechster)) + '</div>';
   } else {
     html += fahrtagHtml(a.naechsterTag, fahrtagTitel(a.naechster), a.naechster, alt, jetzt);
     warnungen = a.naechsterTag.warnungen;
@@ -86,10 +86,11 @@ function bildWetter(jetzt = Date.now()) {
 function abwesenheitHinweisHtml(n, jetzt) {
   return n && n.abwesenheit ? '<div class="abwesend">' + abwesenheitSymbol(n.abwesenheit) + ' ' + esc(abwesenheitBisText(n.abwesenheit, isoAusDate(new Date(jetzt)))) + '</div>' : "";
 }
-// Ein Fahrtag im Reiter: Überschrift, ggf. „vorläufig“, Hin- und Rückfahrt, Hinweis zum Einpacken
+// Ein Fahrtag im Reiter: Überschrift, ggf. „vorläufig“, „Geplant:“ (ab 6b, tagesplanHtml), Hin- und Rückfahrt, Hinweis zum Einpacken
 function fahrtagHtml(t, titel, n, alt, jetzt) {
   let html = '<h2 style="margin-top:8px">' + esc(titel) + '</h2>' + abwesenheitHinweisHtml(n, jetzt);
   if (n && n.vorlaeufig) html += '<div class="klein">' + esc(endgueltigText(n, isoAusDate(new Date(jetzt)))) + '</div>';
+  html += tagesplanHtml(t.zeiten);
   t.fahrten.forEach(f => { html += fahrtKarte(f, alt); });
   if (t.kleidungsHinweis) html += '<div class="hinweis info">👕 ' + esc(t.kleidungsHinweis) + '</div>';
   return html;
@@ -164,10 +165,10 @@ function fahrtKarte(f, alt) {
       f.name + ' <span class="klein">' + zeit + ' · vorbei ⌄</span></button>'
     : f.name + ' <span class="klein">' + zeit + '</span>';
   let html = '<div class="karte' + (f.vorbei ? " veraltet" : alt) + '"><h3>' + kopf + '</h3>';
-  // Verschobene Abfahrt von heute direkt unter dem Titel (nicht mit dem Abfahrtsfenster zu verwechseln)
-  if (f.heute && f.zeit.verschoben) {
-    html += '<div class="verschoben">⏰ Abfahrt heute ' + f.zeit.abfahrt + ' statt ' + f.zeit.geplant +
-      ' · <button type="button" class="link" data-action="abfahrt-zuruecksetzen" data-art="' + f.art + '">zurücksetzen</button></div>';
+  // Verschobene Abfahrt direkt unter dem Titel (nicht mit dem Abfahrtsfenster zu verwechseln)
+  if (f.zeit.verschoben) {
+    html += '<div class="verschoben">⏰ Abfahrt ' + (f.heute ? "heute " : "") + f.zeit.abfahrt + ' statt ' + f.zeit.geplanteAbfahrt +
+      ' · <button type="button" class="link" data-action="abfahrt-zuruecksetzen" data-art="' + f.art + '"' + datumAttribut(f) + '>zurücksetzen</button></div>';
   }
   if (!b) html += '<div class="klein">Für diese Zeit liegt noch keine Vorhersage vor.</div>';
   else {
@@ -179,33 +180,41 @@ function fahrtKarte(f, alt) {
       (f.wind ? windHtml(f.wind) : "") +
       (f.abfahrt && f.abfahrt.zeigen ? abfahrtHtml(f) : "");
   }
-  return html + (f.heute ? heuteFahrtHtml(f) : "") + '</div>';
+  return html + abfahrtKnopfHtml(f) + '</div>';
 }
-// Nur in den Karten von heute, unten: „Abfahrt heute ändern …“ (bis 5h „Heute
-// später los …“ bzw. „Andere Zeit …“) und der Weg zum gespeicherten Wetter dieser Fahrt
-function heuteFahrtHtml(f) {
-  let html = '<div class="knopfreihe"><button type="button" data-action="abfahrt-aendern" data-art="' + f.art + '">Abfahrt heute ändern …</button></div>';
+// Tasten nennen das Datum nur, wenn es nicht heute ist (ohne Angabe gilt heute)
+function datumAttribut(f) { return f.heute ? "" : ' data-datum="' + f.datum + '"'; }
+// Unten in den Karten: „Abfahrt heute ändern …“ bzw. (ab 6b) „Abfahrt am Mo 28.12.
+// ändern …“, heute dazu der Weg zum gespeicherten Wetter dieser Fahrt
+function abfahrtKnopfHtml(f) {
+  let html = '<div class="knopfreihe"><button type="button" data-action="abfahrt-aendern" data-art="' + f.art + '"' + datumAttribut(f) + '>Abfahrt ' +
+    (f.heute ? "heute" : "am " + esc(tagKurz(f.datum))) + ' ändern …</button></div>';
+  if (!f.heute) return html;
   const e = eintragAm(f.datum), fw = e && e.wetter && e.wetter[f.art === "hinfahrt" ? "hin" : "rueck"];
   if (fw) html += '<button type="button" class="leise weg" data-action="eintrag-ansehen" data-id="' + e.id + '">Gespeichertes Wetter dieser Fahrt ›</button>';
   return html;
 }
-// ---------- „Abfahrt heute ändern …“ (ab 5i, B21; 5e–5h „Heute später los …“, B14.2) ----------
+// ---------- „Abfahrt heute ändern …“ (ab 5i, B21; 5e–5h „Heute später los …“, B14.2), ab 6b auch für den nächsten Fahrtag ----------
 
 // Fenster von unten: oben groß die gewählte Abfahrt mit der Abweichung vom Plan
 // (Live-Region für VoiceOver), vier Tasten −1 h, −15 min, +15 min, +1 h (die
 // Schritte addieren sich), „Wie geplant (16:00)“ und die Vorschau der Ampel. Eine
 // Taste, deren Druck über eine Grenze führen würde (00:00, Mitternacht, Hinfahrt
 // vor Rückfahrt), ist ausgegraut, mit dem Grund darunter. Eine Abfahrt in der
-// Vergangenheit ist erlaubt (Nachpflegen nach der Fahrt). Gilt nur für heute; die
-// Einstellungen bleiben. Gespeichert wird nur auf dem Gerät (radkm-heute-abfahrt).
-let formAbfahrt = null; // { art, datum, geplant, abMin, jetzt }
+// Vergangenheit ist erlaubt (Nachpflegen nach der Fahrt). Gilt nur für diesen Tag;
+// die Einstellungen bleiben. Gespeichert wird sie im Tagesplan (ab 6b, bis 6a nur
+// auf dem Gerät). Ausgangspunkt ist die Zeit der geplanten Vorlage; ist für den Tag
+// schon eine andere Vorlage eingetragen, deren Zeit.
+let formAbfahrt = null; // { art, datum, heute, geplant, abMin, jetzt }
 const ABFAHRT_TASTE = { "-60": ["−1 h", "1 Stunde früher"], "-15": ["−15 min", "15 Minuten früher"], "15": ["+15 min", "15 Minuten später"], "60": ["+1 h", "1 Stunde später"] };
-function abfahrtFormular(art, jetzt = Date.now()) {
-  const w = daten.einstellungen.wetter, h = isoAusDate(new Date(jetzt));
-  const zf = fahrtZeitfenster(art, h, w, abweichungFuer(jetzt, w)), plan = fahrtZeitfenster(art, h, w, null);
-  formAbfahrt = { art, datum: h, geplant: zf.geplant, abMin: minutenAus(zf.abfahrt || zf.geplant), jetzt };
-  fensterOeffnen('<h2>' + FAHRT_NAME[art] + ': Abfahrt heute</h2>' +
-    '<div class="klein">Geplant: Abfahrt ' + plan.geplant + ', Fahrt ' + plan.von + '–' + plan.bis + '. Die Dauer bleibt. Gilt nur für heute; die Einstellungen bleiben.</div>' +
+function abfahrtFormular(art, jetzt = Date.now(), datum = isoAusDate(new Date(jetzt))) {
+  const h = isoAusDate(new Date(jetzt)), z = fahrtZeitenAm(datum);
+  const zf = z[art], plan = fahrtZeitfenster(art, datum, z.fahrzeiten, null), heuteIst = datum === h, tag = heuteIst ? "heute" : tagKurz(datum, h);
+  const eingetragen = z.eingetragen && z.eingetragen.id !== (z.plan.vorlage || {}).id;
+  formAbfahrt = { art, datum, heute: heuteIst, geplant: zf.geplant, abMin: minutenAus(zf.abfahrt || zf.geplant), jetzt };
+  fensterOeffnen('<h2>' + FAHRT_NAME[art] + ': Abfahrt ' + (heuteIst ? "" : "am ") + esc(tag) + '</h2>' +
+    '<div class="klein">' + (eingetragen ? "Eingetragen (" + esc(z.eingetragen.name) + ")" : "Geplant") + ': Abfahrt ' + plan.geplant + ', Fahrt ' + plan.von + '–' + plan.bis +
+    '. Die Dauer bleibt. Gilt nur für ' + esc(tag) + '; die Einstellungen bleiben.</div>' +
     '<div id="ab-anzeige" class="abfahrt-anzeige" aria-live="polite" aria-atomic="true">' + abfahrtAnzeigeHtml() + '</div>' +
     '<div class="abfahrt-tasten" role="group" aria-label="Abfahrt verschieben">' + ABFAHRT_SCHRITTE.map(m =>
       '<button type="button" data-action="abfahrt-schritt" data-min="' + m + '" aria-label="' + ABFAHRT_TASTE[m][1] + '">' + ABFAHRT_TASTE[m][0] + '</button>').join("") + '</div>' +
@@ -218,9 +227,9 @@ function abfahrtFormular(art, jetzt = Date.now()) {
 }
 // Prüfung der gewählten Abfahrt (Fehlertext oder null) und Vorschau dafür
 function abfahrtStand(f = formAbfahrt) {
-  const w = daten.einstellungen.wetter, abw = abweichungFuer(f.jetzt, w);
+  const z = fahrtZeitenAm(f.datum), w = z.fahrzeiten, abw = z.verschoben;
   const fehler = abfahrtMinutenPruefen(f.art, f.abMin, f.datum, w, abw);
-  return { w, abw, fehler, vorschau: fehler ? null : abfahrtVorschau(f.art, uhrzeitAus(f.abMin), f.datum, f.jetzt) };
+  return { w, abw, fehler, vorschau: fehler ? null : abfahrtVorschau(f.art, uhrzeitAus(f.abMin), f.datum) };
 }
 // Inhalt der Anzeige oben: groß die Abfahrt, darunter die Abweichung; für VoiceOver
 // als ein Satz mit der Farbe der Ampel ("Abfahrt 17:15, 1 Stunde 15 Minuten später
@@ -236,8 +245,8 @@ function abfahrtAnzeigeHtml(f = formAbfahrt) {
 function abfahrtSchritt(min) {
   const f = formAbfahrt;
   if (!f || !document.getElementById("ab-anzeige")) return;
-  const w = daten.einstellungen.wetter;
-  if (abfahrtMinutenPruefen(f.art, f.abMin + min, f.datum, w, abweichungFuer(f.jetzt, w))) return;
+  const z = fahrtZeitenAm(f.datum);
+  if (abfahrtMinutenPruefen(f.art, f.abMin + min, f.datum, z.fahrzeiten, z.verschoben)) return;
   f.abMin += min;
   abfahrtAktualisieren();
 }
@@ -289,29 +298,38 @@ function abfahrtAktualisieren() {
 async function abfahrtUebernehmen() {
   const f = formAbfahrt;
   if (!f || !document.getElementById("ab-anzeige")) return;
-  const w = daten.einstellungen.wetter, abw = abweichungFuer(f.jetzt, w);
-  const fehler = abfahrtMinutenPruefen(f.art, f.abMin, f.datum, w, abw);
+  const z = fahrtZeitenAm(f.datum), fehler = abfahrtMinutenPruefen(f.art, f.abMin, f.datum, z.fahrzeiten, z.verschoben);
   if (fehler) { alert(fehler); return; }
-  const neu = uhrzeitAus(f.abMin);
-  abw[f.art] = neu === f.geplant ? null : neu;
-  if (!abweichungSchreiben(abw)) { alert("Die Abfahrt lässt sich auf diesem Gerät nicht speichern."); return; }
+  const gewaehlt = uhrzeitAus(f.abMin), neu = gewaehlt === f.geplant ? null : gewaehlt;
+  if (!verschiebungSpeichern(f.datum, f.art, neu)) return;
   fensterSchliessen();
   formAbfahrt = null;
   zeichnen();
-  meldung(abw[f.art] ? FAHRT_NAME[f.art] + " heute ab " + neu + " statt " + f.geplant : FAHRT_NAME[f.art] + " wieder wie geplant");
+  // Galt der Plan nicht mehr (Rückfall auf Arbeit), ist jetzt Arbeit geplant
+  const wiederArbeit = neu && z.plan.rueckfall ? ". Geplant ist jetzt „" + arbeitName() + "“" : "";
+  meldung(neu ? FAHRT_NAME[f.art] + (f.heute ? " heute" : " am " + tagKurz(f.datum)) + " ab " + neu + " statt " + f.geplant + wiederArbeit : FAHRT_NAME[f.art] + " wieder wie geplant",
+    wiederArbeit ? { dauer: 5000 } : {});
   await eintragWetterNachVerschiebung(f.art, f.datum, f.jetzt);
 }
-// „zurücksetzen“ in der Karte: zurück zur Planung
-async function abfahrtZuruecksetzen(art, jetzt = Date.now()) {
-  const w = daten.einstellungen.wetter, abw = abweichungFuer(jetzt, w);
-  if (!abw[art]) return;
-  abw[art] = null;
-  if (!abweichungSchreiben(abw)) return;
+// Verschobene Abfahrt ("HH:MM", null = wie geplant) im Tagesplan speichern; false,
+// wenn das Speichern scheitert (dann bleibt der bisherige Plan)
+function verschiebungSpeichern(datum, art, neu) {
+  const vorher = daten.tagesplaene;
+  tagesplanSetzen(planMitVerschiebung(datum, art, neu));
+  if (speichern()) return true;
+  daten.tagesplaene = vorher;
+  return false;
+}
+// „zurücksetzen“ in der Karte bzw. am Hinweis zu einer Abfahrt, die nicht gilt: zurück zur Planung
+async function abfahrtZuruecksetzen(art, jetzt = Date.now(), datum = isoAusDate(new Date(jetzt))) {
+  const plan = tagesplanAm(datum);
+  if (!plan || !plan.verschoben[art]) return;
+  if (!verschiebungSpeichern(datum, art, null)) return;
   zeichnen();
   meldung(FAHRT_NAME[art] + " wieder wie geplant");
-  await eintragWetterNachVerschiebung(art, abw.datum, jetzt);
+  await eintragWetterNachVerschiebung(art, datum, jetzt);
 }
-// Ist für heute schon ein Eintrag mit Wetter aus der Vorhersage gespeichert, fragt
+// Ist für den Tag schon ein Eintrag mit Wetter aus der Vorhersage gespeichert, fragt
 // die App, ob das Wetter dieser Fahrt für das neue Zeitfenster neu berechnet wird.
 // Ab 5i (B22) je Fahrt: Liegt der Beginn des neuen Zeitfensters noch in der
 // Zukunft, wird alles neu berechnet, auch Stufe und Empfehlung. Sonst (die Abfahrt
@@ -319,7 +337,7 @@ async function abfahrtZuruecksetzen(art, jetzt = Date.now()) {
 // (WETTERWERTE_FAHRT); Stufe, Empfehlung, Regenkleidung, Grundlage, empfohlenAm und
 // Rückmeldung bleiben. Die Rückmeldung (mit Bereichen und Kommentar) bleibt immer;
 // ohne Zustimmung bleibt alles, wie es ist. „Rückgängig“ nimmt den ganzen Eintrag
-// zurück, die verschobene Abfahrt (nur auf dem Gerät) bleibt.
+// zurück, die verschobene Abfahrt bleibt.
 async function eintragWetterNachVerschiebung(art, datum, jetzt = Date.now()) {
   const e = eintragAm(datum), k = art === "hinfahrt" ? "hin" : "rueck";
   if (!e || !mitWetter(e) || !e.wetter || e.wetter.quelle !== "vorhersage") return false;
@@ -328,7 +346,7 @@ async function eintragWetterNachVerschiebung(art, datum, jetzt = Date.now()) {
   const alt = e.wetter[k];
   if (alt && alt.von === z.von && alt.bis === z.bis && alt.abfahrt === z.abfahrt) return false;
   const nachpflegen = !!alt && jetzt >= zeitpunktAm(datum, minutenAus(z.von));
-  if (!await frage("Für heute ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der " + FAHRT_NAME[art] + " für die neue Zeit (" + z.von + "–" + z.bis +
+  if (!await frage("Für " + esc(planTag(datum, isoAusDate(new Date(jetzt)))) + " ist schon ein Eintrag mit Wetter gespeichert. Das gespeicherte Wetter der " + FAHRT_NAME[art] + " für die neue Zeit (" + z.von + "–" + z.bis +
     ") neu berechnen?<br><br>" + (nachpflegen ? "Deine Kleidungsempfehlung und Rückmeldung bleiben." : "Die Kleidungsempfehlung wird für die neue Zeit neu berechnet. Deine Rückmeldung bleibt."),
     "Neu berechnen", "Nein")) return false;
   mitRueckgaengig(() => {
@@ -420,7 +438,7 @@ function abfahrtHtml(f) {
       return '<button type="button" class="slot ' + (x.farbe || "leer") + '" data-action="zeitleiste-feld" data-text="' + esc(d.text) +
         '" aria-pressed="false" aria-label="' + esc(d.vorlesen) + '"></button>'; }).join("") + '</div>' +
     zeitachseHtml(zeitachse(erste, ende)) +
-    zeitleisteBalken(ab, f.fahrt, f.zeit, erste, ende).map(zeitbalkenHtml).join("") +
+    zeitleisteBalken(ab, f.fahrt, f.zeit, erste, ende, f.heute).map(zeitbalkenHtml).join("") +
     '<div class="feld-detail" aria-live="polite"></div>' +
     '<div class="abfahrt-text" id="' + id + '">🕒 ' + esc(ab.text) + '</div></div>';
 }
@@ -481,6 +499,8 @@ function wetterKachel(jetzt) {
   let a, inhalt = "";
   try { a = wetterAnsicht(jetzt); }
   catch (e) { return '<button type="button" class="karte wetter-kachel" data-action="tab" data-tab="wetter"><strong>🌦️ Wetter</strong> <span class="klein">kann nicht angezeigt werden</span></button>'; }
+  // Ab 6b: die geplante Vorlage, nur wenn es nicht Arbeit ist
+  const geplant = a.naechster && andererPlan(a.naechster.datum), kachelPlan = geplant ? '<div class="klein">Geplant: ' + esc(geplant.name) + '</div>' : "";
   const laden = '<div class="klein">' + (a.laeuft ? "Wird geladen …" : "Noch keine Vorhersage") + '</div>';
   // Ab 5g: der nächste Fahrtag nach einer Abwesenheit („Urlaub bis So 03.01.“)
   const kachelAbwesend = a.naechster && a.naechster.abwesenheit ? '<div class="klein">' + abwesenheitSymbol(a.naechster.abwesenheit) + ' ' +
@@ -492,11 +512,11 @@ function wetterKachel(jetzt) {
   } else if (!a.naechster) {
     inhalt = '<div><strong>🌦️ Wetter</strong></div><div class="klein">Kein Fahrtag in Sicht.</div>';
   } else if (!a.naechsterTag) {
-    inhalt = '<div><strong>🌦️ ' + esc(fahrtagKurz(a.naechster)) + '</strong></div><div class="klein">' + esc(vorhersageAbText(a.naechster)) + '</div>' + kachelAbwesend;
+    inhalt = '<div><strong>🌦️ ' + esc(fahrtagKurz(a.naechster)) + '</strong></div>' + kachelPlan + '<div class="klein">' + esc(vorhersageAbText(a.naechster)) + '</div>' + kachelAbwesend;
   } else {
     const offen = a.naechsterTag.fahrten.filter(f => !f.vorbei);
     inhalt = '<div class="kachel-zeile"><strong>🌦️ ' + esc(fahrtagKurz(a.naechster)) + '</strong>' +
-      offen.map(f => ' · <span class="kachel-ampel">' + (f.art === "hinfahrt" ? "Hin" : "Rück") + ' ' + (f.bewertung ? ampelHtml(f.bewertung.farbe) + FARBWORT[f.bewertung.farbe] : "–") + '</span>').join("") + '</div>';
+      offen.map(f => ' · <span class="kachel-ampel">' + (f.art === "hinfahrt" ? "Hin" : "Rück") + ' ' + (f.bewertung ? ampelHtml(f.bewertung.farbe) + FARBWORT[f.bewertung.farbe] : "–") + '</span>').join("") + '</div>' + kachelPlan;
     const problem = offen.filter(f => f.bewertung && f.bewertung.farbe !== "gruen").sort((x, y) => (y.bewertung.farbe === "rot") - (x.bewertung.farbe === "rot"))[0];
     if (problem) inhalt += '<div class="klein">' + problem.name + ' ' + FARBWORT[problem.bewertung.farbe] + ': ' + esc(grundText(problem.bewertung.gruende[0])) + '</div>';
     if (!offen.some(f => f.bewertung)) inhalt += laden;
@@ -890,9 +910,17 @@ function fahrtSpeichern() {
   if (!istUhrzeit(von) || !istUhrzeit(bis)) { alert("Bitte Beginn und Ende der Fahrzeit als Uhrzeit eingeben, z. B. 06:00."); return; }
   if (von >= bis) { alert("Der Beginn der Fahrzeit muss vor ihrem Ende liegen."); return; }
   if (!istUhrzeit(abfahrt)) { alert("Die übliche Abfahrt muss eine Uhrzeit sein, z. B. 16:00."); return; }
-  if (!(/^\d+$/.test(dauerText) && dauer >= 5 && dauer <= 240)) { alert("Bitte die Dauer in Minuten von 5 bis 240 eingeben, z. B. 60."); return; }
+  if (!(/^\d+$/.test(dauerText) && dauer >= FAHRTDAUER_MIN && dauer <= FAHRTDAUER_MAX)) { alert("Bitte die Dauer in Minuten von " + FAHRTDAUER_MIN + " bis " + FAHRTDAUER_MAX + " eingeben, z. B. 60."); return; }
+  // Ab 6b: Vorlagen mit eigenen Zeiten für nur eine Fahrt können dadurch unpassend
+  // werden. Gespeichert wird trotzdem; sie gelten bis dahin wie Arbeit (vorlageZeiten).
+  const passten = planVorlagen().filter(v => !vorlageZeiten(v).grund);
   daten.einstellungen.wetter[formFahrt] = { von, bis, abfahrtAn, abfahrt, dauer };
-  if (speichern()) { fensterSchliessen(); zeichnen(); meldung("Fahrzeit gespeichert"); }
+  const unpassend = passten.filter(v => vorlageZeiten(v).grund);
+  if (speichern()) {
+    fensterSchliessen(); zeichnen();
+    if (unpassend.length) meldung("Fahrzeit gespeichert. Die Zeiten von " + unpassend.map(v => "„" + v.name + "“").join(", ") + " passen nicht mehr dazu; bis zur Änderung gilt „" + arbeitName() + "“", { dauer: 7000 });
+    else meldung("Fahrzeit gespeichert");
+  }
 }
 
 // ---------- Ampel-Grenzen (Einstellungen → Wetter) ----------
@@ -1370,19 +1398,19 @@ function fahrtKleidungText(fw) {
 // Fahrten von heute und den zwei Tagen davor, die vorbei sind und noch keine
 // Rückmeldung haben (nur, wenn die Rückmeldung eingeschaltet ist), dazu die nach
 // einer Angabe stehen gebliebenen (bis „Fertig“ bzw. zum Wechsel des Reiters).
-// Vorbei ist eine Fahrt am Ende ihres gespeicherten Zeitfensters (ab 5e), heute am
-// Ende des tatsächlichen (ggf. verschobenen), sonst am Ende der Fahrzeit aus den Einstellungen.
+// Vorbei ist eine Fahrt am Ende ihres gespeicherten Zeitfensters (ab 5e), heute mit
+// verschobener Abfahrt an deren Ende, sonst am Ende der Fahrzeit aus den Einstellungen.
 function offeneRueckmeldungen(jetzt) {
   if (!rueckmeldungAn()) return [];
-  const h = isoAusDate(new Date(jetzt)), w = daten.einstellungen.wetter, abw = abweichungFuer(jetzt, w);
+  const h = isoAusDate(new Date(jetzt)), zeiten = fahrtZeitenAm(h);
   const liste = [];
   daten.eintraege.filter(e => e.wetter && e.datum <= h && e.datum >= plusTage(h, -2))
     .sort((a, b) => b.datum.localeCompare(a.datum)).forEach(e => {
       [["hin", "hinfahrt"], ["rueck", "rueckfahrt"]].forEach(([art, fahrt]) => {
         const fw = e.wetter[art], offen = rueckmeldungOffen.has(e.id + "|" + art);
         if (!fw || !fw.kleidung || (fw.rueckmeldung && !offen)) return;
-        const heutig = fahrtZeitfenster(fahrt, e.datum, w, abw);
-        const ende = e.datum === h && heutig.verschoben ? heutig.bisMs : fw.bis ? zeitpunktAm(e.datum, minutenAus(fw.bis)) : heutig.bisMs;
+        const ende = e.datum === h && zeiten[fahrt].verschoben ? zeiten[fahrt].bisMs
+          : fw.bis ? zeitpunktAm(e.datum, minutenAus(fw.bis)) : fahrtZeitfenster(fahrt, e.datum).bisMs;
         if (ende <= jetzt) liste.push({ e, art, name: FAHRT_NAME[fahrt], fw, h, offen });
       });
     });
@@ -1436,7 +1464,8 @@ function letzteAenderung(id, k = daten.einstellungen.wetter.kleidung) {
 }
 // Rückmeldungen je Stufe ab ihrer letzten Änderung: gezählt werden Fahrten, deren
 // Empfehlung nach der aktuellen Grundlage und nach der Änderung berechnet wurde
-// und die nach der Änderung lagen. Nach dem Umschalten und Zurückstellen zählen
+// und die nach der Änderung lagen (ab 6b nach ihrem gespeicherten Ende, ohne eines
+// nach der Fahrzeit aus den Einstellungen). Nach dem Umschalten und Zurückstellen zählen
 // die früheren Fahrten mit dieser Grundlage also wieder (B20, 5h). Rückmeldungen von vor 5d (empfohlenAm null)
 // stehen getrennt in "vor5d". { id: { seit, anzahl, "zu-warm", passte, "zu-kalt", gemischt,
 // regen: {…}, fahrten: [{ urteil, lage, regen, datum, art, bereiche: { bereich: Urteil }, kommentar }], vor5d: {…} } }
@@ -1451,7 +1480,7 @@ function rueckmeldungenSeitAenderung(k = daten.einstellungen.wetter.kleidung, w 
     const zaehle = x => { x.anzahl++; x[f.rueckmeldung]++; if (f.regenkleidung) { x.regen.anzahl++; x.regen[f.rueckmeldung]++; } };
     if (f.empfohlenAm === null) { zaehle(z.vor5d); return; }
     if (f.grundlage !== k.grundlage) return;
-    if (z.seit !== null && (Date.parse(f.empfohlenAm) < z.seit || zeitpunktAm(e.datum, minutenAus(w[fahrt].bis)) < z.seit)) return;
+    if (z.seit !== null && (Date.parse(f.empfohlenAm) < z.seit || zeitpunktAm(e.datum, minutenAus(f.bis || w[fahrt].bis)) < z.seit)) return;
     zaehle(z);
     z.fahrten.push({ urteil: f.rueckmeldung, lage: windLageGespeichert(f), regen: !!f.regenkleidung, datum: e.datum, art,
       bereiche: Object.assign({}, fahrtBereiche(f)), kommentar: f.rueckmeldungKommentar || "" });

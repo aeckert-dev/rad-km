@@ -86,7 +86,7 @@ function mitRueckgaengig(aenderung, text, nachher) {
 function rueckgaengig() {
   if (!rueckgaengigStand) return;
   daten = JSON.parse(rueckgaengigStand);
-  if (speichern()) { zeichnen(); meldung("Wiederhergestellt"); }
+  if (speichern()) { zeichnen(true); meldung("Wiederhergestellt"); }
 }
 
 // Datei als Text lesen (ältere Browser ohne File.text() über FileReader)
@@ -125,7 +125,9 @@ const TITEL = { uebersicht: "Übersicht", wetter: "Wetter", wartung: "Wartung", 
 // Fahrten aus „Wie war die Kleidung?“ (wie mit „Fertig“, ab 5g)
 let gezeichneterTab = null;
 
-function zeichnen() {
+// Zeichnet den aktuellen Bildschirm neu. "ganz": auch Felder im Tagesplan, die
+// gerade in Benutzung sind (nach „Rückgängig“ stehen dort die alten Werte)
+function zeichnen(ganz = false) {
   if (gezeichneterTab !== null && gezeichneterTab !== aktiverTab) rueckmeldungOffen.clear();
   gezeichneterTab = aktiverTab;
   const unterseite = aktiverTab === "einstellungen" && einstellungenSeite ? EINSTELLUNGEN_SEITEN[einstellungenSeite] : null;
@@ -138,7 +140,30 @@ function zeichnen() {
       '<br><button type="button" class="primaer" data-action="neu-laden">Neu laden</button></div>';
   }
   html += bildschirme[aktiverTab]();
-  document.getElementById("inhalt").innerHTML = html;
+  inhaltSetzen(html, ganz);
+}
+// Inhalt ersetzen. Sind die Felder für „Andere“ im Tagesplan in Benutzung (ab 6b),
+// bleiben sie stehen und nur alles davor und danach wird ersetzt: Sonst schlösse
+// jedes Neuzeichnen (auch von selbst, z. B. nach dem Laden des Wetters) die
+// Uhrzeit-Auswahl des iPhones und verwürfe eine angefangene Eingabe.
+function inhaltSetzen(html, ganz) {
+  const inhalt = document.getElementById("inhalt"), plan = ganz ? null : planFelderBehalten();
+  if (plan) {
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    const knoten = [...t.content.childNodes], i = knoten.findIndex(k => k.id === "tagesplan"), neu = knoten[i];
+    if (neu && plan.parentNode === inhalt && neu.dataset.art === "andere" && plan.dataset.art === "andere" && neu.dataset.datum === plan.dataset.datum) {
+      const lage = inhalt.scrollTop;
+      while (plan.previousSibling) plan.previousSibling.remove();
+      while (plan.nextSibling) plan.nextSibling.remove();
+      plan.before(...knoten.slice(0, i));
+      plan.after(...knoten.slice(i + 1));
+      plan.querySelector(".plan-hinweise").innerHTML = neu.querySelector(".plan-hinweise").innerHTML;
+      inhalt.scrollTop = lage;
+      return;
+    }
+  }
+  inhalt.innerHTML = html;
 }
 
 // Unterseite der Einstellungen zeigen (statt eines Fensters), oben beginnen

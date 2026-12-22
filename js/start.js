@@ -57,7 +57,7 @@ function neuLaden() {
    ===================================================================== */
 laden();
 wetterSpeicherLaden();
-abweichungAufraeumen();
+verschiebungUebernehmen();
 zeichnen();
 ansichtVerankernStarten();
 serviceWorkerStarten();

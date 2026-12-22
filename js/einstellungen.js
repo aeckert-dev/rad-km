@@ -10,7 +10,7 @@ function vorlagenBereich() {
   daten.vorlagen.forEach((v, i) => {
     html += '<div class="zeile">' +
       '<button type="button" class="inhalt" data-action="vorlage-bearbeiten" data-id="' + v.id + '">' +
-      '<div class="text"><div>' + esc(v.name) + '</div>' + (v.arbeitsweg ? '<div class="klein">Arbeitsweg</div>' : "") + '</div>' +
+      '<div class="text"><div>' + esc(v.name) + '</div>' + (v.arbeitsweg ? '<div class="klein umbrechen">Arbeitsweg' + vorlageZeitenText(v) + '</div>' : "") + '</div>' +
       '<span class="zahl">' + kmText(v.km) + ' km</span></button>' +
       '<div class="pfeile">' +
       '<button type="button" class="symbol" data-action="vorlage-hoch" data-id="' + v.id + '" aria-label="Nach oben"' + (i === 0 ? " disabled" : "") + '>▲</button>' +
@@ -20,6 +20,50 @@ function vorlagenBereich() {
   html += '</div><div class="knopfreihe"><button type="button" class="primaer" data-action="vorlage-neu">+ Neue Vorlage</button></div>';
   return html;
 }
+// Eigene Zeiten einer Vorlage für die Liste (ab 6b): " · Rückfahrt 17:30–18:30", mit
+// ⚠️ und Grund, wenn sie zurzeit nicht passen; leer für Arbeit und „wie Arbeit“
+function vorlageZeitenText(v) {
+  if (istArbeit(v) || !hatEigeneZeiten(v)) return "";
+  const grund = vorlageZeiten(v).grund;
+  return FAHRTARTEN.filter(art => v.zeiten[art]).map(art => { const f = eigeneFahrzeit(v.zeiten[art][0]); return " · " + FAHRT_NAME[art] + " " + f.von + "–" + f.bis; }).join("") +
+    (grund ? '<div class="status-orange">⚠️ ' + esc(grund) + ' Bis dahin gilt „' + esc(arbeitName()) + '“.</div>' : "");
+}
+// Zeiten im Formular (ab 6b, N8): Hin- und Rückfahrt je „wie Arbeit“ oder mit eigener
+// Abfahrt und Dauer. Für „Arbeit“ (die erste Vorlage mit Arbeitsweg) steht dort nur
+// der Weg zu den Fahrzeiten der Einstellungen, ohne Arbeitsweg nichts.
+function vorlageZeitenFelder(v) {
+  const w = daten.einstellungen.wetter, start = startZeiten(w), zeiten = v.zeiten || zeitenWieArbeit();
+  return '<div id="v-zeiten"><div id="v-zeiten-arbeit"><div class="feldhinweis">Zeiten für das Wetter: die Fahrzeiten der Einstellungen (Hinfahrt ' +
+    w.hinfahrt.von + '–' + w.hinfahrt.bis + ', Rückfahrt ' + w.rueckfahrt.von + '–' + w.rueckfahrt.bis + ').</div>' +
+    '<button type="button" class="leise weg" data-action="vorlage-zu-fahrzeiten">Fahrzeiten in den Einstellungen ›</button></div>' +
+    '<div id="v-zeiten-eigene"><h3>Zeiten für das Wetter</h3>' + (v.zeiten && v.id && vorlageZeiten(v).grund ? '<div class="feldhinweis warn">⚠️ ' + esc(vorlageZeiten(v).grund) + ' Bis dahin gelten die Zeiten von „' + esc(arbeitName()) + '“.</div>' : "") +
+    FAHRTARTEN.map(art => { const eigen = zeiten[art], t = (eigen || start[art])[0], id = "v-" + art, name = FAHRT_NAME[art];
+      return '<label for="' + id + '-art">' + name + '</label><select id="' + id + '-art" data-change="vorlage-zeiten">' +
+        '<option value="arbeit"' + (eigen ? "" : " selected") + '>wie Arbeit (' + w[art].von + '–' + w[art].bis + ')</option>' +
+        '<option value="eigen"' + (eigen ? " selected" : "") + '>eigene Zeit</option></select>' +
+        '<div class="v-zeit" id="' + id + '-eigen"><div><label for="' + id + '-abfahrt"><span class="unsichtbar">' + name + ': </span>Abfahrt</label><input type="time" id="' + id + '-abfahrt" value="' + t.abfahrt + '"></div>' +
+        '<div><label for="' + id + '-dauer"><span class="unsichtbar">' + name + ': </span>Dauer (min)</label><input type="text" id="' + id + '-dauer" inputmode="numeric" autocomplete="off" value="' + t.dauer + '"></div></div>'; }).join("") +
+    '<div class="feldhinweis">Fahrzeit von der Abfahrt bis Abfahrt + Dauer. „wie Arbeit“ folgt späteren Änderungen der Fahrzeiten.</div></div></div>';
+}
+// Die Vorlagen, wie sie nach dem Speichern des Formulars wären (für „ist sie dann Arbeit?“)
+function vorlagenMit(id, aend) {
+  return id ? daten.vorlagen.map(v => v.id === id ? Object.assign({}, v, aend) : v) : daten.vorlagen.concat([Object.assign({ id: "neu" }, aend)]);
+}
+function vorlageZeitenZeigen() {
+  const id = document.getElementById("v-zeiten").parentNode.querySelector('[data-action="vorlage-speichern"]').dataset.id;
+  const arbeitsweg = document.getElementById("v-arbeitsweg").checked, liste = vorlagenMit(id, { arbeitsweg, km: kmLesen(wert("v-km")) || 1 });
+  const arbeit = istArbeit({ id: id || "neu" }, liste);
+  document.getElementById("v-zeiten").hidden = !arbeitsweg;
+  document.getElementById("v-zeiten-arbeit").hidden = !arbeit;
+  document.getElementById("v-zeiten-eigene").hidden = arbeit;
+  FAHRTARTEN.forEach(art => { document.getElementById("v-" + art + "-eigen").hidden = wert("v-" + art + "-art") !== "eigen"; });
+}
+// Wird eine andere Vorlage mit eigenen Zeiten zu „Arbeit“ (Reihenfolge, Löschen,
+// Merkmal), gelten für sie die Fahrzeiten der Einstellungen: Text dazu, sonst ""
+function neueArbeitText(vorher) {
+  const a = arbeitswegVorlage();
+  return a && (!vorher || vorher.id !== a.id) && hatEigeneZeiten(a) ? ". Für „" + a.name + "“ gelten jetzt die Fahrzeiten der Einstellungen" : "";
+}
 function vorlageFormular(id) {
   const v = id ? daten.vorlagen.find(v => v.id === id) : { name: "", km: null, arbeitsweg: false };
   fensterOeffnen(
@@ -27,12 +71,14 @@ function vorlageFormular(id) {
     '<label for="v-name">Name</label><input type="text" id="v-name" placeholder="z. B. Arbeit hin und zurück" value="' + esc(v.name) + '">' +
     '<label for="v-km">Kilometer (Gesamt für den Tag)</label>' +
     '<input type="text" id="v-km" inputmode="decimal" placeholder="z. B. 12,5" value="' + kmFeld(v.km) + '">' +
-    '<label class="haken"><input type="checkbox" id="v-arbeitsweg"' + (v.arbeitsweg ? " checked" : "") + '>' +
+    '<label class="haken"><input type="checkbox" id="v-arbeitsweg" data-change="vorlage-zeiten"' + (v.arbeitsweg ? " checked" : "") + '>' +
     '<span>Arbeitsweg<br><span class="klein">Fahrten mit dieser Vorlage zählen in der Statistik als Arbeitstage mit dem Rad.</span></span></label>' +
+    vorlageZeitenFelder(v) +
     '<div class="knopfreihe"><button type="button" data-action="fenster-zu">Abbrechen</button>' +
     '<button type="button" class="primaer" data-action="vorlage-speichern" data-id="' + (id || "") + '">Speichern</button></div>' +
     (id ? '<div class="knopfreihe"><button type="button" class="gefahr voll" data-action="vorlage-loeschen" data-id="' + id + '">Vorlage löschen</button></div>' : "")
   );
+  vorlageZeitenZeigen();
 }
 async function vorlageSpeichern(id) {
   const name = wert("v-name").trim();
@@ -40,6 +86,21 @@ async function vorlageSpeichern(id) {
   const arbeitsweg = document.getElementById("v-arbeitsweg").checked;
   if (!name) { alert("Bitte einen Namen eingeben."); return; }
   if (km === null) { alert("Bitte die Kilometer als Zahl eingeben, z. B. 12,5."); return; }
+  // Zeiten (ab 6b): ohne Arbeitsweg keine; für „Arbeit“ bleiben früher eingegebene
+  // eigene Zeiten gespeichert (sie gelten wieder, wenn eine andere Vorlage „Arbeit“ wird)
+  let zeiten = zeitenWieArbeit();
+  if (arbeitsweg && istArbeit({ id: id || "neu" }, vorlagenMit(id, { arbeitsweg, km }))) {
+    if (id) zeiten = daten.vorlagen.find(v => v.id === id).zeiten;
+  } else if (arbeitsweg) {
+    for (const art of FAHRTARTEN) {
+      if (wert("v-" + art + "-art") !== "eigen") continue;
+      const r = eigeneZeitLesen(wert("v-" + art + "-abfahrt"), wert("v-" + art + "-dauer"));
+      if (r.fehler) { alert(FAHRT_NAME[art] + ": " + r.fehler); return; }
+      zeiten[art] = [r.zeit];
+    }
+    const grund = fahrzeitenAus(zeiten).grund;
+    if (grund) { alert(grund); return; }
+  }
   // Merkmal "Arbeitsweg" geändert: Auch bisherige Einträge mit dieser Vorlage
   // (gleicher Name wie bisher) anpassen? Ohne Zustimmung bleiben sie unverändert.
   const alt = id ? daten.vorlagen.find(v => v.id === id) : null;
@@ -53,25 +114,32 @@ async function vorlageSpeichern(id) {
       (arbeitsweg ? "ebenfalls als Arbeitsweg zählen?" : "ebenfalls nicht mehr als Arbeitsweg zählen?"),
       n === 1 ? "Ja" : "Ja, alle " + n, "Nein, nur neue Einträge");
   }
-  if (alt) Object.assign(alt, { name, km, arbeitsweg });
-  else daten.vorlagen.push({ id: neueId(), name, km, arbeitsweg });
+  const vorherArbeit = arbeitswegVorlage();
+  if (alt) Object.assign(alt, { name, km, arbeitsweg, zeiten });
+  else daten.vorlagen.push({ id: neueId(), name, km, arbeitsweg, zeiten });
+  const neueArbeit = neueArbeitText(vorherArbeit);
   if (auchBisherige) betroffen.forEach(e => { e.arbeitsweg = arbeitsweg; });
   if (speichern()) {
     fensterSchliessen(); zeichnen();
-    meldung(auchBisherige ? "Vorlage gespeichert, " + (betroffen.length === 1 ? "1 Eintrag" : betroffen.length + " Einträge") + " angepasst" : "Vorlage gespeichert");
+    meldung((auchBisherige ? "Vorlage gespeichert, " + (betroffen.length === 1 ? "1 Eintrag" : betroffen.length + " Einträge") + " angepasst" : "Vorlage gespeichert") + neueArbeit, neueArbeit ? { dauer: 6000 } : {});
   }
 }
 async function vorlageLoeschen(id) {
   const v = daten.vorlagen.find(v => v.id === id);
   if (!await frage("Vorlage „" + esc(v.name) + "“ wirklich löschen? Bereits erfasste Einträge bleiben unverändert.", "Löschen", "Abbrechen", true)) return;
-  mitRueckgaengig(() => { daten.vorlagen = daten.vorlagen.filter(x => x.id !== id); }, "Vorlage gelöscht");
+  const vorherArbeit = arbeitswegVorlage();
+  mitRueckgaengig(() => { daten.vorlagen = daten.vorlagen.filter(x => x.id !== id); }, () => "Vorlage gelöscht" + neueArbeitText(vorherArbeit));
 }
 function vorlageVerschieben(id, richtung) {
   const i = daten.vorlagen.findIndex(v => v.id === id);
   const j = i + richtung;
   if (j < 0 || j >= daten.vorlagen.length) return;
+  const vorherArbeit = arbeitswegVorlage();
   [daten.vorlagen[i], daten.vorlagen[j]] = [daten.vorlagen[j], daten.vorlagen[i]];
-  if (speichern()) zeichnen();
+  if (!speichern()) return;
+  zeichnen();
+  const neueArbeit = neueArbeitText(vorherArbeit);
+  if (neueArbeit) meldung("Reihenfolge geändert" + neueArbeit, { dauer: 6000 });
 }
 
 /* ---------- Einstellungen ---------- */

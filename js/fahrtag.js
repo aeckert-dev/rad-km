@@ -1,11 +1,11 @@
-// Rad-km · Fahrtag: Fahrtag oder nicht (Wochentag bzw. zusätzlicher Fahrtag, N7), nächster Fahrtag (B13), Auswahl im Reiter Wetter (B14) und „Abfahrt heute ändern“ (verschobene Abfahrt)
+// Rad-km · Fahrtag: Fahrtag oder nicht (Wochentag bzw. zusätzlicher Fahrtag, N7), nächster Fahrtag (B13), Auswahl im Reiter Wetter (B14), Zeitfenster und Grenzen einer verschobenen Abfahrt
 "use strict";
 
 // Open-Meteo liefert die Vorhersage für 8 Tage (forecast_days): heute bis heute + 7
 const VORHERSAGE_TAGE = 8;
 // „Heute“ bleibt im Reiter Wetter Voreinstellung bis 2 Stunden nach dem Ende der Rückfahrt
 const HEUTE_VORGABE_MIN = 120;
-// Tasten „Abfahrt heute ändern“ (ab 5i, B21): um so viele Minuten verschiebt ein
+// Tasten „Abfahrt … ändern“ (ab 5i, B21): um so viele Minuten verschiebt ein
 // Druck die gewählte Abfahrt (die Schritte addieren sich)
 const ABFAHRT_SCHRITTE = [-60, -15, 15, 60];
 const FAHRTARTEN = ["hinfahrt", "rueckfahrt"];
@@ -13,35 +13,12 @@ const FAHRT_NAME = { hinfahrt: "Hinfahrt", rueckfahrt: "Rückfahrt" };
 // Letzte Minute des Tages: eine Fahrt muss vor Mitternacht enden
 const TAG_ENDE_MIN = 24 * 60 - 1;
 
-// ---------- Verschobene Abfahrt („Abfahrt heute ändern“, bis 5h „Heute später los“) ----------
+// ---------- Zeitfenster und verschobene Abfahrt ----------
 
-// Nur auf dem Gerät (Hilfsspeicher, nicht in den Daten und nicht in der Sicherung):
-// { datum, hinfahrt: "HH:MM" | null, rueckfahrt: "HH:MM" | null }. Sie gilt nur am
-// Tag "datum"; an jedem anderen Tag zählt sie nicht (und wird beim Start gelöscht).
-function abweichungLesen(h = heute()) {
-  const leer = { datum: h, hinfahrt: null, rueckfahrt: null };
-  let a = null;
-  try { a = JSON.parse(localStorage.getItem(ABWEICHUNG_SCHLUESSEL) || "null"); } catch (e) { a = null; }
-  const gueltig = istObjekt(a) && a.datum === h && FAHRTARTEN.every(k => (a[k] ?? null) === null || istUhrzeit(a[k]));
-  return gueltig ? { datum: h, hinfahrt: a.hinfahrt ?? null, rueckfahrt: a.rueckfahrt ?? null } : leer;
-}
-// Beim Start: eine Abweichung von einem anderen Tag (oder eine unlesbare) löschen
-function abweichungAufraeumen(h = heute()) {
-  let roh = null;
-  try { roh = localStorage.getItem(ABWEICHUNG_SCHLUESSEL); } catch (e) { return; }
-  if (roh === null) return;
-  const a = abweichungLesen(h);
-  if (!a.hinfahrt && !a.rueckfahrt) abweichungLoeschen();
-}
-function abweichungLoeschen() { try { localStorage.removeItem(ABWEICHUNG_SCHLUESSEL); } catch (e) { /* nicht verfügbar */ } }
-// Speichert die Abweichung (ohne verschobene Fahrt wird der Speicher gelöscht); false, wenn das nicht geht
-function abweichungSchreiben(a) {
-  try {
-    if (!a.hinfahrt && !a.rueckfahrt) localStorage.removeItem(ABWEICHUNG_SCHLUESSEL);
-    else localStorage.setItem(ABWEICHUNG_SCHLUESSEL, JSON.stringify({ datum: a.datum, hinfahrt: a.hinfahrt || null, rueckfahrt: a.rueckfahrt || null }));
-    return true;
-  } catch (e) { return false; }
-}
+// Die Zeiten eines Datums liefert ab 6b nur fahrtZeitenAm (js/tagesplan.js); die
+// Funktionen hier rechnen mit den Fahrzeiten "w" ({ hinfahrt, rueckfahrt } wie in
+// den Einstellungen) und den verschobenen Abfahrten "abw" ({ datum, hinfahrt,
+// rueckfahrt }), die sie bekommen.
 
 // Geplante Abfahrt einer Fahrt: die übliche Abfahrt, ohne sie der Beginn des Zeitraums
 function geplanteAbfahrtVon(f) { return ueblicheAbfahrt(f) ?? f.von; }
@@ -96,30 +73,23 @@ function abweichungText(min, vorlesen = false) {
   }
   return (min > 0 ? "+" : "−") + [h ? h + " h" : "", m ? m + " min" : ""].filter(Boolean).join(" ");
 }
-// Die heute gültige Abweichung: nur Fahrten, deren verschobene Abfahrt zu den
-// aktuellen Einstellungen passt (sonst gilt die Planung). Ab 5i zuerst beide
-// gespeicherten Abfahrten zusammen (Rückfahrt 18:00 und Hinfahrt 16:30 passen
-// zueinander, die Hinfahrt aber nicht zur geplanten Rückfahrt 16:00); passt das
-// nicht, wie bisher nacheinander (die Hinfahrt gegen die geplante Rückfahrt).
-function abweichungFuer(jetzt, w = daten.einstellungen.wetter) {
-  const a = abweichungLesen(isoAusDate(new Date(jetzt)));
-  const erg = { datum: a.datum, hinfahrt: null, rueckfahrt: null };
-  const verschoben = FAHRTARTEN.filter(art => a[art]);
-  if (verschoben.every(art => !abweichungPruefen(art, a[art], a.datum, w, a))) verschoben.forEach(art => { erg[art] = a[art]; });
-  else FAHRTARTEN.forEach(art => { if (a[art] && !abweichungPruefen(art, a[art], a.datum, w, erg)) erg[art] = a[art]; });
-  return erg;
+// Welche der gespeicherten verschobenen Abfahrten "gespeichert" ({ hinfahrt,
+// rueckfahrt }) passen zu den Fahrzeiten "w"? Ab 5i zuerst beide zusammen
+// (Rückfahrt 18:00 und Hinfahrt 16:30 passen zueinander, die Hinfahrt aber nicht zur
+// geplanten Rückfahrt 16:00); passt das nicht, nacheinander (die Hinfahrt gegen die
+// geplante Rückfahrt). Liefert { verschoben: { datum, hinfahrt, rueckfahrt } mit den
+// wirksamen, gruende: { hinfahrt, rueckfahrt } mit dem Grund je unwirksamer }.
+function verschiebungenPruefen(gespeichert, datum, w = daten.einstellungen.wetter) {
+  const erg = { datum, hinfahrt: null, rueckfahrt: null }, gruende = { hinfahrt: null, rueckfahrt: null };
+  const arten = FAHRTARTEN.filter(art => gespeichert[art]);
+  if (arten.every(art => !abweichungPruefen(art, gespeichert[art], datum, w, gespeichert))) arten.forEach(art => { erg[art] = gespeichert[art]; });
+  else arten.forEach(art => { gruende[art] = abweichungPruefen(art, gespeichert[art], datum, w, erg); if (!gruende[art]) erg[art] = gespeichert[art]; });
+  return { verschoben: erg, gruende };
 }
-
-// Ende der Fahrten am Tag "datum" in Minuten nach Mitternacht, wenn eine Abfahrt
-// verschoben ist; sonst null (für den Hinweis „Fahrtag ohne Eintrag“)
-function verschobenesEndeMin(datum, w = daten.einstellungen.wetter) {
-  const abw = abweichungFuer(zeitpunktAm(datum, 0), w);
-  if (!abw.hinfahrt && !abw.rueckfahrt) return null;
-  return Math.max(...FAHRTARTEN.map(art => fahrtZeitfenster(art, datum, w, abw).bisMin));
-}
-// Ende der Fahrten am Tag "datum" (ms): das spätere Ende von Hin- und Rückfahrt
-function fahrtEnde(datum, w = daten.einstellungen.wetter, abw = null) {
-  return Math.max(...FAHRTARTEN.map(art => fahrtZeitfenster(art, datum, w, abw).bisMs));
+// Ende der Fahrten am Tag "datum" (ms) nach den Fahrzeiten "w": das spätere Ende
+// von Hin- und Rückfahrt. Ohne Tagesplan, nur für „Auch heute fahren“.
+function fahrtEndeEinstellungen(datum, w = daten.einstellungen.wetter) {
+  return Math.max(...FAHRTARTEN.map(art => fahrtZeitfenster(art, datum, w).bisMs));
 }
 
 // ---------- Nächster Fahrtag ----------
@@ -141,18 +111,19 @@ function zaehltAlsFahrtag(datum, fahrtage = daten.einstellungen.fahrtage, eintra
   return istFahrtag(datum, fahrtage, zusatz) && !keineFahrtAm(datum, eintraege) && !abwesendAm(datum, abwesenheiten, eintraege);
 }
 
-// Der nächste Fahrtag: heute bis zum Ende der (ggf. verschobenen) Rückfahrt, danach
+// Der nächste Fahrtag: heute bis zum Ende der Fahrten (ab 6b nach dem Tagesplan,
+// ggf. verschoben: fahrtZeitenAm), danach
 // der folgende (Fahrtage Mo, Di, Fr: Freitag nach der Rückfahrt schon Montag).
-// "vorlaeufig" bis zum geplanten Ende der Rückfahrt am Vortag (Standard 17:00);
+// "vorlaeufig" bis zum Ende der Rückfahrt aus den Einstellungen am Vortag (Standard 17:00);
 // "inVorhersage": der Tag liegt in den 8 Tagen der Vorhersage, sonst gibt es sie
 // ab "vorhersageAb". null ohne Fahrtage (auch ohne anstehenden zusätzlichen).
 // "zusaetzlich" (ab 6a): nur als zusätzlicher Fahrtag. "abwesenheit" (ab 5g): die zuletzt endende
 // Abwesenheit, die bis dahin Fahrtage überspringt (für „Urlaub bis So 03.01.“), sonst null.
-function naechsterFahrtag(jetzt, w = daten.einstellungen.wetter, fahrtage = daten.einstellungen.fahrtage, abw = abweichungFuer(jetzt, w), eintraege = daten.eintraege, zusatz = daten.zusatzFahrtage) {
+function naechsterFahrtag(jetzt, w = daten.einstellungen.wetter, fahrtage = daten.einstellungen.fahrtage, eintraege = daten.eintraege, zusatz = daten.zusatzFahrtage) {
   const h = isoAusDate(new Date(jetzt));
   if (!fahrtage.length && !zusatz.some(d => d >= h)) return null;
   const zaehlt = d => zaehltAlsFahrtag(d, fahrtage, eintraege, daten.abwesenheiten, zusatz);
-  let datum = zaehlt(h) && jetzt < fahrtEnde(h, w, abw) ? h : plusTage(h, 1);
+  let datum = zaehlt(h) && jetzt < fahrtZeitenAm(h, { w }).ende ? h : plusTage(h, 1);
   // Höchstens ein Jahr voraus (sonst sind alle Fahrtage als „Keine Fahrt“ eingetragen
   // oder abwesend); danach sucht die App nicht weiter
   for (let i = 0; i < 366 && !zaehlt(datum); i++) datum = plusTage(datum, 1);
@@ -191,14 +162,14 @@ function vorhersageAbText(n) {
 // Ein Tag, der einmalig zum Fahrtag werden kann: noch kein Fahrtag, ohne Eintrag
 // (Fahrt oder „Keine Fahrt“) und ohne Abwesenheit
 function zusatzMoeglich(datum) { return !istFahrtag(datum) && !eintragAm(datum) && !abwesenheitAm(datum); }
-// Die beiden Angebote im Reiter Wetter: "heute" (bis zum geplanten Ende der
-// Rückfahrt, ohne Verschiebung) und "naechster" (ab morgen der erste mögliche Tag,
+// Die beiden Angebote im Reiter Wetter: "heute" (bis zum Ende der Rückfahrt aus den
+// Einstellungen, ohne Tagesplan und Verschiebung) und "naechster" (ab morgen der erste mögliche Tag,
 // höchstens ein Jahr voraus); je ein Datum oder null
 function zusatzAngebote(jetzt, w = daten.einstellungen.wetter) {
   const h = isoAusDate(new Date(jetzt));
   let naechster = null;
   for (let i = 1; i <= 366 && !naechster; i++) if (zusatzMoeglich(plusTage(h, i))) naechster = plusTage(h, i);
-  return { heute: zusatzMoeglich(h) && jetzt < fahrtEnde(h, w) ? h : null, naechster };
+  return { heute: zusatzMoeglich(h) && jetzt < fahrtEndeEinstellungen(h, w) ? h : null, naechster };
 }
 // Zusätzliche Fahrtage ab heute (h), die sich zurücknehmen lassen: [{ datum, grund }].
 // "grund": warum der Tag zurzeit nicht zählt („Urlaub“, „krank“, „keine Fahrt“ …),
@@ -240,13 +211,13 @@ let wetterWahl = null; // { wert, schluessel }
 // und der weitere Ort, wenn er aktiv ist. Voreinstellung „Heute“ bis 2 Stunden
 // nach dem Ende der Rückfahrt, danach „Nächster“. „Heute“ gibt es (ab 6a) auch ohne
 // nächsten Fahrtag: ein zusätzlicher Fahrtag ohne eingestellte Fahrtage.
-function wetterAuswahl(jetzt, n, w = daten.einstellungen.wetter, abw = null, mitStrecke = true) {
+function wetterAuswahl(jetzt, n, w = daten.einstellungen.wetter, mitStrecke = true) {
   const h = isoAusDate(new Date(jetzt)), optionen = [];
   let vorgabe = null;
   if (mitStrecke) {
     if (!(n && n.heute) && zaehltAlsFahrtag(h)) {
       optionen.push({ wert: "heute", titel: "Heute", datum: h });
-      if (jetzt < fahrtEnde(h, w, abw) + HEUTE_VORGABE_MIN * MINUTE_MS) vorgabe = "heute";
+      if (jetzt < fahrtZeitenAm(h, { w }).ende + HEUTE_VORGABE_MIN * MINUTE_MS) vorgabe = "heute";
     }
     optionen.push({ wert: "naechster", titel: n && n.heute ? "Heute" : "Nächster", datum: n ? n.datum : null });
     if (!vorgabe) vorgabe = "naechster";
