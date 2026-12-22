@@ -33,6 +33,8 @@ ist für das iPhone optimiert.
 - Abwesenheit (seit 5g): Urlaub, Dienstreise oder krank als Zeitraum auf
   einmal eintragen, auch im Voraus – ohne Hinweis „Fahrtag ohne Eintrag“, der
   Reiter Wetter zeigt den nächsten Fahrtag danach
+- Einen einzelnen Tag zusätzlich zum Fahrtag machen (seit 6a): „Auch heute
+  fahren“ oder „Auch am Mi 23.12. fahren“ im Reiter Wetter
 - Einträge übersichtlich zusammengefasst nach Woche, Monat und Jahr
 - Werkstatt wie in der Instandhaltung (Auftrag – Position – Mangel):
   Inspektionen und Reparaturen sind **Aufträge** mit Termin, Wartungsaufgaben
@@ -177,7 +179,7 @@ brauchst; Verlauf und Einstellungen kommen weiter unten bzw. auf eigene Seiten.
 | Reiter | Inhalt (von oben nach unten) |
 |---|---|
 | 🚲 **Übersicht** | Hinweise (z. B. „Datensicherung fällig“), Wetter-Kachel mit der Ampel, **Heute erfassen** mit den Fahrtagen ohne Eintrag, Kilometerstand mit nächster Wartung und offenen Mängeln, Summen, Jahr (Jahresziel, Prognose), Einträge dieser Woche, Datensicherung in einer Zeile |
-| 🌦️ **Wetter** | nach der Fahrt der Umschalter „Heute \| Nächster“ (mit aktivem weiterem Ort dazu der Ort); Ampel, Kleidung, Wind und Abfahrtszeit für Hin- und Rückfahrt des nächsten Fahrtags, „Abfahrt heute ändern …“, amtliche Warnungen; unten der Weg zu den Wetter-Einstellungen |
+| 🌦️ **Wetter** | nach der Fahrt der Umschalter „Heute \| Nächster“ (mit aktivem weiterem Ort dazu der Ort); Ampel, Kleidung, Wind und Abfahrtszeit für Hin- und Rückfahrt des nächsten Fahrtags, „Abfahrt heute ändern …“, zusätzliche Fahrtage (seit 6a), amtliche Warnungen; unten der Weg zu den Wetter-Einstellungen |
 | 🔧 **Wartung** | oben „+ Mangel“, „+ Reparatur“, „+ Eigenleistung“; darunter umschaltbar **Aktuell** (Mängel ohne Auftrag, offene Aufträge, Aufgaben) und **Verlauf** (erledigte Aufträge und Mängel) |
 | 📊 **Fahrten** (bis 5a.1 „Statistik“) | umschaltbar **Einträge** (alle Einträge, zusammengefasst; darunter seit 5g die **Abwesenheiten**) und **Statistik** (Diagramm, Kennzahlen, Jahresziele, Wetter auf dem Arbeitsweg) |
 | ⚙️ **Einstellungen** | Hauptseite mit Abschnitten; die Zeilen mit „›“ öffnen eine eigene Seite (zurück mit „‹ Einstellungen“ oder erneutem Antippen des Reiters) |
@@ -199,6 +201,7 @@ Die Hauptseite der Einstellungen:
   → Seite (Stufe und Regenzusatz je eine weitere Seite mit „‹ Kleidung“);
   Ampel-Grenzen → Seite (seit 5c); Hinfahrt und Rückfahrt öffnen ihr Formular
 - **Wartung:** Wartungsarten → Seite
+- **Bedienung** (seit 6a): wie lange „Rückgängig“ angeboten wird
 - **Über Rad-km:** App-Version und Datenversion
 
 Was sich mit Release 5b geändert hat (keine Funktion ist weggefallen, die
@@ -285,7 +288,7 @@ statt jeden Tag einzeln mit „Keine Fahrt“ (0 km) zu erfassen – auch im Vor
   - **Einträge gehen vor:** Vorhandene Einträge bleiben, und ein Tag mit Fahrt
     (mehr als 0 km) zählt trotzdem als Fahrtag;
   - **Statistik:** Die Tage zählen als Tage ohne Fahrt (wie ein Fahrtag ohne
-    Eintrag; die Serie endet). Unter den Kennzahlen steht je Jahr z. B. „2026:
+    Eintrag; die Serie endet, außer bei zusätzlichen Fahrtagen). Unter den Kennzahlen steht je Jahr z. B. „2026:
     18 Fahrtage abwesend (Urlaub 15, krank 3) – zählen als Tage ohne Fahrt.“
 - Abwesenheiten gehören zu deinen Daten und stehen in der Sicherung.
 
@@ -307,7 +310,7 @@ Datensicherung. So sind Ampel und Erfassen auch auf einem kleinen iPhone
   Zeile zu ihm, z. B. „📍 Ferienort heute: 2 bis 7 °C · Regen 30 %“. Ohne
   Fahrtage steht dort ein Hinweis. Antippen öffnet den Reiter Wetter.
 - **Fahrtage ohne Eintrag:** Fehlt für einen deiner üblichen Fahrtage (siehe
-  „Einstellungen“) der letzten 14 Tage (bis gestern, ab dem Startdatum) ein
+  „Einstellungen“) oder einen zusätzlichen Fahrtag (seit 6a) der letzten 14 Tage (bis gestern, ab dem Startdatum) ein
   Eintrag, erscheint z. B. „2 Fahrtage ohne Eintrag“ und darunter je Tag eine
   Zeile, z. B. „Di 20.10.“ und „Fr 23.10.“. Der heutige Fahrtag kommt ab 18:00
   dazu (Zeile „heute“), solange der Schalter „Hinweis schon am selben Tag“ an
@@ -385,8 +388,11 @@ Nach dem Löschen eines Eintrags, eines Auftrags, eines
 Mangels oder einer Vorlage, nach „Keine Fahrt“, einer Rückmeldung zur Kleidung,
 „Wetter nachtragen …“, dem Speichern eines geänderten erledigten Auftrags
 („Auftrag bearbeiten“), dem Entfernen einer Kleidungsstufe oder eines
-Regenzusatzes und „Auf Standard zurücksetzen“ (Kleidung, Ampel-Grenzen)
-erscheint unten 12 Sekunden lang eine Meldung mit **Rückgängig**. Damit kommt der alte Stand vollständig zurück, auch die
+Regenzusatzes, „Auf Standard zurücksetzen“ (Kleidung, Ampel-Grenzen) und dem
+Hinzufügen oder Zurücknehmen eines zusätzlichen Fahrtags
+erscheint unten eine Meldung mit **Rückgängig**, voreingestellt 12 Sekunden
+lang. Seit 6a wählst du unter **Einstellungen → Bedienung** 5, 8, 12, 20 oder
+30 Sekunden; das gilt ab der nächsten Meldung (andere Meldungen bleiben kurz). Damit kommt der alte Stand vollständig zurück, auch die
 Verknüpfungen (z. B. die Mängel eines gelöschten Auftrags). Jede
 weitere Änderung beendet das Angebot, damit sie nicht überschrieben wird.
 
@@ -505,10 +511,37 @@ was du anziehen sollst und ob amtliche Warnungen bestehen.
     Zwischenspeicher (ohne Netz) den Tag nicht ab, steht in den Karten „Für diese
     Zeit liegt noch keine Vorhersage vor.“
   - **Ohne Fahrtage:** „Keine Fahrtage eingestellt“ mit **Fahrtage festlegen ›**
-    (Einstellungen → Fahrtage).
+    (Einstellungen → Fahrtage); ein zusätzlicher Fahrtag gilt trotzdem.
   - Eine vorbeigegangene Fahrt steht eingeklappt als **„Hinfahrt 06:00–07:00 ·
     vorbei ›“**; ein Tipp klappt die vollständige Karte auf (oben „vorbei ⌄“
     klappt sie wieder ein). Das merkt sich die App nur bis zum nächsten Start.
+- **Zusätzlicher Fahrtag** (seit 6a, N7): Unter den Fahrt-Karten machst du einen
+  einzelnen Tag, der kein Fahrtag ist, einmalig zum Fahrtag. Es gelten deine
+  normalen Fahrzeiten.
+  - **Auch heute fahren:** wenn heute kein Fahrtag ist, bis zum geplanten Ende
+    der Rückfahrt. Der Reiter zeigt danach sofort den heutigen Tag; eine schon
+    vergangene Hinfahrt ist eingeklappt („vorbei ›“).
+  - **Auch am Mi 23.12. fahren:** ab morgen der nächste Tag, der noch kein
+    Fahrtag ist. Nach dem Tippen rückt das Angebot weiter, mehrere zusätzliche
+    Tage sind möglich. Ein anderes Datum lässt sich nicht wählen.
+  - Tage mit Abwesenheit oder einem Eintrag (auch „Keine Fahrt“) werden nicht
+    angeboten. Die Angebote gibt es auch ohne eingestellte Fahrtage, ohne
+    Fahrtag in Sicht und wenn der nächste außerhalb der Vorhersage liegt, aber
+    nicht beim weiteren Ort.
+  - Der Tag ist dann ein vollwertiger Fahrtag: nächster Fahrtag, Kachel,
+    Wetter, Kleidung, Rückmeldung, „Abfahrt heute ändern …“ und Hinweis
+    „Fahrtag ohne Eintrag“. In der Überschrift steht „· zusätzlich“, z. B.
+    „Morgen, Mi 23.12. · zusätzlich“. Zur Serie siehe „Statistik“.
+  - **Zurücknehmen:** Heutige und kommende stehen unter den Karten, z. B.
+    „Zusätzlicher Fahrtag: Mi 23.12. · zurücknehmen“ (mit „Rückgängig“), auch
+    wenn vorher noch ein anderer Fahrtag kommt. Ist für heute eine Fahrt
+    eingetragen, entfällt die Zeile; vergangene Tage lassen sich nicht
+    zurücknehmen.
+  - **Vorrang:** Abwesenheit und „Keine Fahrt“ gehen vor. Der Tag bleibt dann mit
+    dem Grund in der Liste, z. B. „Mi 23.12. (Urlaub) · zurücknehmen“, und gilt
+    wieder, wenn du die Abwesenheit löschst.
+  - Wird der Wochentag später selbst Fahrtag, zählt der Tag einmal, als normaler
+    Fahrtag (ohne „zusätzlich“ und ohne „zurücknehmen“).
 - **Umschalter „Heute | Nächster“** (seit 5e, oben im Reiter Wetter): An einem
   Fahrtag nach dem Ende der Rückfahrt z. B. „Heute · Sa 21.11. | Nächster · Mo
   23.11.“, mit aktivem weiterem Ort dazu „📍 Ferienort“ (sonst erscheint er
@@ -1372,7 +1405,9 @@ Der Reiter **Fahrten** (bis 5a.1 „Statistik“) zeigt unter **Statistik**:
   - **Serie:** längste Folge aufeinanderfolgender Fahrtage (siehe
     „Einstellungen“), an denen gefahren wurde. Andere Wochentage unterbrechen
     die Serie nicht und verlängern sie nicht; ein Fahrtag ohne Fahrt beendet
-    sie. Die Gesamt-Serie kann über den Jahreswechsel gehen.
+    sie. Ein zusätzlicher Fahrtag (seit 6a) verlängert sie mit Fahrt; ohne Fahrt
+    (kein Eintrag oder „Keine Fahrt“) beendet er sie nicht, außer sein
+    Wochentag ist selbst als Fahrtag eingestellt. Die Gesamt-Serie kann über den Jahreswechsel gehen.
   - Radtage, Ø km, Arbeitstage und Serie zählen **ohne Wochensummen**, weil
     bei ihnen die einzelnen Tage unbekannt sind. Die App nennt Anzahl und km
     der Wochensummen je Jahr.
@@ -1439,18 +1474,22 @@ Der Reiter **Fahrten** (bis 5a.1 „Statistik“) zeigt unter **Statistik**:
   Fahrtage und Hinweis), Wetter (Orte und Strecke, Wetter außerhalb der
   Fahrten, Hinfahrt, Rückfahrt, Kleidung und Ampel-Grenzen als Unterseiten),
   Wartung
-  (Wartungsarten) und Über Rad-km; siehe „Aufbau: die fünf Reiter“. Welche
+  (Wartungsarten), Bedienung und Über Rad-km; siehe „Aufbau: die fünf Reiter“. Welche
   Seite offen ist, merkt sich die App nur, solange sie geöffnet ist.
 - **Fahrtage** (Einstellungen → Fahrtage und Hinweis): deine üblichen Fahrtage zum Ankreuzen (Voreinstellung
   Montag, Dienstag, Freitag). Sie gelten für den Hinweis auf fehlende
   Einträge, die längste Serie und den Reiter Wetter. Änderungen werden sofort
-  gespeichert.
+  gespeichert. Einen einzelnen weiteren Tag fügst du im Reiter Wetter hinzu
+  (siehe „Zusätzlicher Fahrtag“).
 - **Hinweis schon am selben Tag** (unter den Fahrtagen): Schalter (Standard an)
   und darunter die Uhrzeit (Standard 18:00, nur bei „an“ bedienbar). An: Ab
   dieser Uhrzeit weist die Übersicht schon am selben Tag auf einen fehlenden
   Eintrag hin. Aus: erst ab dem nächsten Tag; die Uhrzeit bleibt für das nächste
   Einschalten. Beides wird sofort gespeichert. (Das Uhrzeitfeld lässt sich auf
   dem iPhone nicht leeren; ein „Zurücksetzen“ ändert die Uhrzeit nicht.)
+- **Bedienung** (seit 6a): Meldung mit „Rückgängig“ zeigen – 5, 8, 12
+  (Standard), 20 oder 30 Sekunden. Wird sofort gespeichert und gilt ab der
+  nächsten Meldung.
 - **Über Rad-km:** App-Version und Datenversion.
 
 ## JSON-Format für Sicherung und Import
@@ -1459,14 +1498,15 @@ Die Datei ist ein JSON-Objekt mit folgenden Teilen:
 
 | Feld | Typ | Pflicht | Bedeutung |
 |---|---|---|---|
-| `version` | Zahl | ja | Version des Datenmodells, aktuell `14` |
+| `version` | Zahl | ja | Version des Datenmodells, aktuell `15` |
 | `kurzinfo` | Objekt | nein | Kurzinfo der Sicherung (ab Version 3, siehe unten); wird beim Import nicht übernommen |
 | `exportiertAm` | Text | nein | Nur in Sicherungen bis Version 2: Zeitpunkt des Exports; wird beim Import ignoriert |
 | `fahrrad` | Objekt oder `null` | nein | Das Fahrrad (siehe unten) |
-| `einstellungen` | Objekt | nein | Fahrtage und Jahresziele (ab Version 3), Wetter (ab Version 4), Hinweis für heute (ab Version 5, Schalter ab Version 7); fehlt das Feld, gelten die Standardwerte |
+| `einstellungen` | Objekt | nein | Fahrtage und Jahresziele (ab Version 3), Wetter (ab Version 4), Hinweis für heute (ab Version 5, Schalter ab Version 7), Anzeigedauer von „Rückgängig“ (ab Version 15); fehlt das Feld, gelten die Standardwerte |
 | `vorlagen` | Liste | nein | Vorlagen in Anzeigereihenfolge |
 | `eintraege` | Liste | nein | Kilometer-Einträge |
 | `abwesenheiten` | Liste | nein | Abwesenheiten (ab Version 14, siehe unten) |
+| `zusatzFahrtage` | Liste von Daten | nein | Zusätzliche Fahrtage (ab Version 15, siehe unten); fehlt das Feld, gilt `[]` |
 | `wartungsarten` | Liste | nein | Aufträge und Aufgaben; fehlt das Feld, werden die Standard-Wartungsarten angelegt |
 | `auftraege` | Liste | nein | Geplante und erledigte Aufträge mit ihren Positionen (ab Version 8) |
 | `maengel` | Liste | nein | Mängelliste (ab Version 2) |
@@ -1512,6 +1552,7 @@ prüfen“ vergleicht sie mit dem Inhalt der Datei.
 | `jahresziele` | Liste | nein | Jahresziele, je Jahr höchstens eines: `{ "jahr": 2026, "km": 5000 }` (km > 0) |
 | `hinweisHeuteAn` | `true`/`false` | nein | Schalter „Hinweis schon am selben Tag“ (ab Version 7); Standard `true`. `false` = der heutige Fahrtag zählt erst ab dem nächsten Tag als „ohne Eintrag“ |
 | `hinweisHeuteAb` | Uhrzeit | nein | Ab dieser Uhrzeit zählt der heutige Fahrtag schon als „ohne Eintrag“, wenn `hinweisHeuteAn` `true` ist (ab Version 5); Standard `"18:00"`. Ab Version 7 immer eine Uhrzeit (bis Version 6: `null` = erst ab dem nächsten Tag) |
+| `rueckgaengigSekunden` | Zahl | nein | So lange steht eine Meldung mit „Rückgängig“ da (ab Version 15): `5`, `8`, `12`, `20` oder `30`; Standard `12`. Andere Werte werden abgelehnt |
 | `wetter` | Objekt | nein | Orte, Wegpunkte, Fahrzeiten und Regeln für den Reiter Wetter (ab Version 4, siehe unten); fehlende Teile bekommen die Standardwerte |
 
 ### `einstellungen.wetter` (ab Version 4)
@@ -1716,6 +1757,13 @@ Zeiträume ohne Fahrt (Urlaub, Dienstreise, krank …), nach dem Beginn sortiert
 Zwei Abwesenheiten dürfen sich nicht überschneiden (auch nicht an einem Tag);
 aneinander angrenzende sind erlaubt.
 
+### `zusatzFahrtage` (ab Version 15)
+
+Einzelne Tage, die einmalig Fahrtag sind, als Liste von Daten (Texte ohne
+`id`), z. B. `["2026-12-23"]`. Die App speichert sie aufsteigend sortiert; beim
+Einlesen darf die Reihenfolge beliebig sein. Ein ungültiges oder doppeltes
+Datum wird abgelehnt. Vergangene Tage bleiben erhalten, damit die Serie stimmt.
+
 ### `wartungsarten[]`
 
 | Feld | Typ | Pflicht | Bedeutung |
@@ -1796,8 +1844,8 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
 
 ```json
 {
-  "version": 14,
-  "kurzinfo": { "zeitpunkt": "2025-03-01T18:00:00.000Z", "appVersion": "5f", "eintraege": 4,
+  "version": 15,
+  "kurzinfo": { "zeitpunkt": "2025-03-01T18:00:00.000Z", "appVersion": "6a", "eintraege": 4,
                 "kmSumme": 98, "kmStand": 198, "wartungen": 1, "maengel": 2 },
   "fahrrad": { "name": "Mein Rad", "startdatum": "2025-01-01", "startKm": 100,
                "rahmennummer": "AB 12345", "beschreibung": "Blau, 28 Zoll" },
@@ -1806,6 +1854,7 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
     "jahresziele": [{ "jahr": 2025, "km": 3000 }],
     "hinweisHeuteAn": true,
     "hinweisHeuteAb": "18:00",
+    "rueckgaengigSekunden": 12,
     "wetter": {
       "wohnort": { "name": "Musterdorf", "lat": 51.0004, "lon": 10.0012 },
       "arbeitsort": { "name": "Beispielstadt", "lat": 51.1, "lon": 10.2 },
@@ -1885,6 +1934,7 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
     { "id": "ab1", "von": "2025-02-10", "bis": "2025-02-21", "grund": "urlaub" },
     { "id": "ab2", "von": "2025-03-03", "bis": "2025-03-04", "grund": null }
   ],
+  "zusatzFahrtage": ["2025-02-26"],
   "wartungsarten": [
     { "id": "grosse-inspektion", "name": "Große Inspektion", "typ": "auftrag", "intervallMonate": 12, "intervallKm": null,
       "fensterVon": 10, "fensterBis": 11, "gueltigAbJahr": null, "einmalig": false, "bauteil": null, "zuordnung": null },
@@ -2073,8 +2123,12 @@ damit nichts verloren geht.
   unverändert. Dazu kommt die leere Liste `abwesenheiten`. Alles andere bleibt
   (Einträge mit Wetter, Kleidung mit Protokoll, Orte, Aufträge …). Die
   umgewandelten Daten werden beim nächsten Speichern als Version 14 abgelegt.
-- Daten aus Version 1 bis 12 werden in einem Schritt über die
-  Zwischenversionen auf Version 14 gebracht.
+- **Version 14 → 15** (Release 6a): Dazu kommen die leere Liste
+  `zusatzFahrtage` und `einstellungen.rueckgaengigSekunden` mit `12` (so lange
+  wie bisher). Alles andere bleibt unverändert. Die umgewandelten Daten werden
+  beim nächsten Speichern als Version 15 abgelegt.
+- Daten aus Version 1 bis 13 werden in einem Schritt über die
+  Zwischenversionen auf Version 15 gebracht.
 
 **App-Versionen:** Die Zahl `version` oben gilt für die Daten. Die App selbst
 zählt ab Release 5c so: fortlaufende Buchstaben für jedes Release (5c, 5d …)
@@ -2147,12 +2201,18 @@ die beste Fahrt (Textfarbe) als beschriftete Balken statt der Umrandung, und
 Antippen eines Felds zeigt Zeitraum, Farbe und Gründe dieser Viertelstunde (für
 VoiceOver je Feld eine Schaltfläche).
 
+**Release 6a** (Datenversion 15, Umwandlung 14 → 15): Heute oder der nächste
+Tag, der kein Fahrtag ist, lässt sich im Reiter Wetter einmalig zum Fahrtag
+machen und wieder zurücknehmen (N7); die Anzeigedauer von „Rückgängig“ ist in
+den Einstellungen wählbar (W17). Ohne eingestellte Fahrtage bleibt „Heute“ nach
+der Rückfahrt eines zusätzlichen Fahrtags bis 24:00 erreichbar.
+
 ## Tests
 
 `tests/test.html` prüft unter anderem:
 
-- die Umwandlung von Version 1 bis 13 auf Version 14 (`tests/daten-v1.json`
-  bis `tests/daten-v13.json`, erfundene Werte; auch dass geänderte
+- die Umwandlung von Version 1 bis 14 auf Version 15 (`tests/daten-v1.json`
+  bis `tests/daten-v14.json`, erfundene Werte; auch dass geänderte
   Kleidungsregeln erhalten bleiben und Protokoll und Termine zu Aufträgen
   werden) und die Ablehnung fehlerhafter Daten,
 - die Zusammenfassung der Einträge an den Wochen-, Monats- und Jahresgrenzen,
@@ -2487,6 +2547,24 @@ VoiceOver je Feld eine Schaltfläche).
   Gruppe, `aria-label`, `aria-pressed`, `aria-live`, Tippfläche 44 pt auch über
   der Achse, nach dem Neuzeichnen zu); je Feld alle Gründe, `grund` bleibt der
   erste (meiden und Texte unverändert).
+- Release 6a, Datenversion 15: die Umwandlung 14 → 15 mit
+  `tests/daten-v14.json` (Import und Laden) und aus allen älteren Testdateien,
+  Prüfung von `zusatzFahrtage` (ungültig, doppelt, falscher Typ, unsortiert)
+  und `rueckgaengigSekunden`, Export und Import, Vergleich mit einer Sicherung
+  und Zusammenfassung vor dem Import.
+- Release 6a, zusätzlicher Fahrtag (N7): „Auch heute fahren“ vor der Hinfahrt,
+  zwischen den Fahrten und bis 16:59, nicht danach, an Fahrtagen, bei
+  Abwesenheit, „Keine Fahrt“ oder Fahrt; nach dem Tippen „Heute“ mit
+  eingeklappter Hinfahrt und „Abfahrt heute ändern …“; Zurücknehmen und
+  „Rückgängig“, abgelaufenes Angebot; Angebot ab morgen je Wochentag, über
+  Monats- und Jahreswechsel, Abwesenheit und „Keine Fahrt“ übersprungen;
+  mehrere Tage, Überschrift, Kachel, Umschalter, Gründe in der Liste, gelöschte
+  Abwesenheit, fehlender Eintrag, Serie (mit und ohne Fahrt, Wochentag selbst
+  Fahrtag, ohne eingestellte Fahrtage), Wochentag nachträglich Fahrtag, ohne
+  Fahrtage, kein Fahrtag in Sicht, außerhalb der Vorhersage, weiterer Ort,
+  375 pt.
+- Release 6a, „Rückgängig“ (W17): Vorgabe 12 s, jede Stufe wirkt ab der nächsten
+  Meldung, Meldungen ohne Knopf unverändert, Ablauf, 375 pt.
 
 Die Tests zur Ansicht „Jetzt“ und zum aktuellen Standort für das Wetter (oben
 unter 4d, 4e, 5c und 5d genannt) sind mit 5e entfallen.
@@ -2585,12 +2663,12 @@ fester Reihenfolge; Code, der schon beim Laden läuft, steht nur in
 | `js/wartung-ansicht.js` | Reiter Wartung (Aktuell \| Verlauf), Wartungsarten (für Einstellungen → Wartungsarten): Aufträge, Termin mit Vorlaufzeit, „In Kalender übernehmen“ (Karte, Fenster, Hinweis auf veralteten Eintrag), Erledigt eintragen, Aufgaben, Mängel, Wartungsarten, Prüfbildschirm nach der Umwandlung auf Version 8 |
 | `js/wetter.js` | Wetter (Logik): Abruf von Open-Meteo, DWD und Bright Sky (Strecke und aktiver weiterer Ort in einer Abfrage), Zwischenspeicher, Ampel, Glätte, Kleidung (Grundlage der Stufe), Wind (Pfeilrichtung und -farbe), Sonnenauf- und -untergang, bestes Abfahrtsfenster, Ansicht für Reiter und Kachel (nächster Fahrtag, heute, weiterer Ort), Vorschau „Abfahrt heute ändern“, Wetter je Eintrag mit Zeitfenster, Rückblick (auch Ergänzen der Werte „beim Fahren“), Ampel und Wind einer gespeicherten Fahrt (seit 5i), Zeitleiste: Achse, Balken „geplant“ und „beste“, Zeile je Viertelstunde (seit 5j) |
 | `js/abwesenheit.js` | Abwesenheit (seit 5g): Tage im Zeitraum, Einträge gehen vor, Hinweis „Urlaub bis …“, Abschnitt „Abwesenheiten“ in Fahrten → Einträge, Formular (Überschneidung), Löschen, abwesende Fahrtage für die Statistik |
-| `js/fahrtag.js` | Fahrtag (seit 5e): nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt „Abfahrt heute ändern“ (Zeitfenster, Grenzen, Abweichung als Text, Hilfsspeicher `radkm-heute-abfahrt`, Ende der Fahrt) |
+| `js/fahrtag.js` | Fahrtag (seit 5e): Fahrtag oder nicht (`istFahrtag`: Wochentag oder zusätzlich, seit 6a), zusätzliche Fahrtage (Angebote, Hinzufügen, Zurücknehmen), nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt „Abfahrt heute ändern“ (Zeitfenster, Grenzen, Abweichung als Text, Hilfsspeicher `radkm-heute-abfahrt`, Ende der Fahrt) |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom am Körper, Wind auf Körperhöhe, Fahrgeschwindigkeit, Rechnung je Fahrt (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten und Kartenlinks lesen, Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag über die Gemeinde des DWD |
 | `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Abfahrt heute ändern …“ als Fenster von unten mit vier Tasten, Neuberechnung des Eintrags, Weg zum gespeicherten Wetter, Zeitleiste mit Achse, Balken und Antippen eines Felds) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
 | `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (für Fahrten → Einträge), Eintragsansicht (seit 5i jede gespeicherte Fahrt wie die Fahrt-Karte), Eintragsformular, Kilometerstand für ein Datum |
-| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage |
+| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen, Fahrtage, Bedienung (Anzeigedauer von „Rückgängig“) |
 | `js/sicherung.js` | Datensicherung: Export, Prüfung vor dem Teilen, Vergleich mit einer Sicherung, Import |
 | `js/oberflaeche.js` | Bausteine der Oberfläche: Fenster, Rückfrage, Meldung, Rückgängig; `zeichnen()`, Reiter, Unterseiten, Umschalter, Wege zu den Einstellungen, Verankern der Reiterleiste |
 | `js/bedienung.js` | Zuordnung der Klicks und Eingaben (`data-action`, `data-change`, `data-input`, `data-enter`) zu den Funktionen |

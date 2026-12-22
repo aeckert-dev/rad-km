@@ -1,4 +1,4 @@
-// Rad-km · Fahrtag: nächster Fahrtag (B13), Auswahl im Reiter Wetter (B14) und „Abfahrt heute ändern“ (verschobene Abfahrt)
+// Rad-km · Fahrtag: Fahrtag oder nicht (Wochentag bzw. zusätzlicher Fahrtag, N7), nächster Fahrtag (B13), Auswahl im Reiter Wetter (B14) und „Abfahrt heute ändern“ (verschobene Abfahrt)
 "use strict";
 
 // Open-Meteo liefert die Vorhersage für 8 Tage (forecast_days): heute bis heute + 7
@@ -124,38 +124,50 @@ function fahrtEnde(datum, w = daten.einstellungen.wetter, abw = null) {
 
 // ---------- Nächster Fahrtag ----------
 
+// Zentrale Regel, ob ein Tag ein Fahrtag ist (ab 6a, N7): der Wochentag ist in den
+// Einstellungen ein Fahrtag oder das Datum steht in daten.zusatzFahrtage. Einträge
+// und Abwesenheiten zählen hier nicht (dafür zaehltAlsFahrtag).
+function istFahrtag(datum, fahrtage = daten.einstellungen.fahrtage, zusatz = daten.zusatzFahrtage) {
+  return fahrtage.includes(isoWochentag(datum)) || zusatz.includes(datum);
+}
+// Nur durch daten.zusatzFahrtage ein Fahrtag (der Wochentag selbst ist keiner)
+function istZusatzFahrtag(datum, fahrtage = daten.einstellungen.fahrtage, zusatz = daten.zusatzFahrtage) {
+  return zusatz.includes(datum) && !fahrtage.includes(isoWochentag(datum));
+}
 // Ein Tag mit Eintrag „Keine Fahrt“ (0 km) zählt nicht als Fahrtag, ab 5g auch
 // kein Tag einer Abwesenheit (außer mit Fahrt: Einträge gehen vor)
 function keineFahrtAm(datum, eintraege = daten.eintraege) { return eintraege.some(e => e.datum === datum && e.typ === "tag" && e.km === 0); }
-function zaehltAlsFahrtag(datum, fahrtage = daten.einstellungen.fahrtage, eintraege = daten.eintraege, abwesenheiten = daten.abwesenheiten) {
-  return fahrtage.includes(isoWochentag(datum)) && !keineFahrtAm(datum, eintraege) && !abwesendAm(datum, abwesenheiten, eintraege);
+function zaehltAlsFahrtag(datum, fahrtage = daten.einstellungen.fahrtage, eintraege = daten.eintraege, abwesenheiten = daten.abwesenheiten, zusatz = daten.zusatzFahrtage) {
+  return istFahrtag(datum, fahrtage, zusatz) && !keineFahrtAm(datum, eintraege) && !abwesendAm(datum, abwesenheiten, eintraege);
 }
 
 // Der nächste Fahrtag: heute bis zum Ende der (ggf. verschobenen) Rückfahrt, danach
 // der folgende (Fahrtage Mo, Di, Fr: Freitag nach der Rückfahrt schon Montag).
 // "vorlaeufig" bis zum geplanten Ende der Rückfahrt am Vortag (Standard 17:00);
 // "inVorhersage": der Tag liegt in den 8 Tagen der Vorhersage, sonst gibt es sie
-// ab "vorhersageAb". null ohne Fahrtage. "abwesenheit" (ab 5g): die zuletzt endende
+// ab "vorhersageAb". null ohne Fahrtage (auch ohne anstehenden zusätzlichen).
+// "zusaetzlich" (ab 6a): nur als zusätzlicher Fahrtag. "abwesenheit" (ab 5g): die zuletzt endende
 // Abwesenheit, die bis dahin Fahrtage überspringt (für „Urlaub bis So 03.01.“), sonst null.
-function naechsterFahrtag(jetzt, w = daten.einstellungen.wetter, fahrtage = daten.einstellungen.fahrtage, abw = abweichungFuer(jetzt, w), eintraege = daten.eintraege) {
-  if (!fahrtage.length) return null;
+function naechsterFahrtag(jetzt, w = daten.einstellungen.wetter, fahrtage = daten.einstellungen.fahrtage, abw = abweichungFuer(jetzt, w), eintraege = daten.eintraege, zusatz = daten.zusatzFahrtage) {
   const h = isoAusDate(new Date(jetzt));
-  const zaehlt = d => zaehltAlsFahrtag(d, fahrtage, eintraege);
+  if (!fahrtage.length && !zusatz.some(d => d >= h)) return null;
+  const zaehlt = d => zaehltAlsFahrtag(d, fahrtage, eintraege, daten.abwesenheiten, zusatz);
   let datum = zaehlt(h) && jetzt < fahrtEnde(h, w, abw) ? h : plusTage(h, 1);
   // Höchstens ein Jahr voraus (sonst sind alle Fahrtage als „Keine Fahrt“ eingetragen
   // oder abwesend); danach sucht die App nicht weiter
   for (let i = 0; i < 366 && !zaehlt(datum); i++) datum = plusTage(datum, 1);
   if (!zaehlt(datum)) return null;
-  const abwesenheit = abwesenheitVorFahrtag(h, datum, fahrtage);
+  const abwesenheit = abwesenheitVorFahrtag(h, datum, fahrtage, daten.abwesenheiten, zusatz);
   const tage = tageZwischen(h, datum), vortag = plusTage(datum, -1);
   const endgueltigAb = zeitpunktAm(vortag, minutenAus(w.rueckfahrt.bis));
-  return { datum, heute: tage === 0, morgen: tage === 1, tage, vorlaeufig: jetzt < endgueltigAb, endgueltigAb, vortag,
+  return { datum, zusaetzlich: istZusatzFahrtag(datum, fahrtage, zusatz), heute: tage === 0, morgen: tage === 1, tage, vorlaeufig: jetzt < endgueltigAb, endgueltigAb, vortag,
     inVorhersage: tage < VORHERSAGE_TAGE, vorhersageAb: plusTage(datum, 1 - VORHERSAGE_TAGE), abwesenheit };
 }
-// "Heute, Mo 23.11.", "Morgen, Mo 23.11. · vorläufig", "Mo 23.11. · in 3 Tagen · vorläufig"
+// "Heute, Mo 23.11.", "Morgen, Mo 23.11. · vorläufig", "Mo 23.11. · in 3 Tagen · vorläufig";
+// ein zusätzlicher Fahrtag (ab 6a) dazu mit "· zusätzlich": "Morgen, Mi 25.11. · zusätzlich · vorläufig"
 function fahrtagTitel(n) {
-  const tag = wochentag(n.datum) + " " + kurzDatum(n.datum), zusatz = n.vorlaeufig ? " · vorläufig" : "";
-  if (n.heute) return "Heute, " + tag;
+  const tag = wochentag(n.datum) + " " + kurzDatum(n.datum), extra = n.zusaetzlich ? " · zusätzlich" : "", zusatz = extra + (n.vorlaeufig ? " · vorläufig" : "");
+  if (n.heute) return "Heute, " + tag + extra;
   if (n.morgen) return "Morgen, " + tag + zusatz;
   return tag + " · in " + tageText(n.tage) + zusatz;
 }
@@ -174,6 +186,49 @@ function vorhersageAbText(n) {
   return "Die Vorhersage für " + wochentag(n.datum) + " " + kurzDatum(n.datum) + " gibt es ab " + wochentag(n.vorhersageAb) + " " + kurzDatum(n.vorhersageAb);
 }
 
+// ---------- Zusätzliche Fahrtage (ab 6a, N7) ----------
+
+// Ein Tag, der einmalig zum Fahrtag werden kann: noch kein Fahrtag, ohne Eintrag
+// (Fahrt oder „Keine Fahrt“) und ohne Abwesenheit
+function zusatzMoeglich(datum) { return !istFahrtag(datum) && !eintragAm(datum) && !abwesenheitAm(datum); }
+// Die beiden Angebote im Reiter Wetter: "heute" (bis zum geplanten Ende der
+// Rückfahrt, ohne Verschiebung) und "naechster" (ab morgen der erste mögliche Tag,
+// höchstens ein Jahr voraus); je ein Datum oder null
+function zusatzAngebote(jetzt, w = daten.einstellungen.wetter) {
+  const h = isoAusDate(new Date(jetzt));
+  let naechster = null;
+  for (let i = 1; i <= 366 && !naechster; i++) if (zusatzMoeglich(plusTage(h, i))) naechster = plusTage(h, i);
+  return { heute: zusatzMoeglich(h) && jetzt < fahrtEnde(h, w) ? h : null, naechster };
+}
+// Zusätzliche Fahrtage ab heute (h), die sich zurücknehmen lassen: [{ datum, grund }].
+// "grund": warum der Tag zurzeit nicht zählt („Urlaub“, „krank“, „keine Fahrt“ …),
+// sonst null. Ohne Tage, deren Wochentag selbst Fahrtag ist, und ohne Tage mit Fahrt
+// (sonst fiele eine gefahrene Fahrt aus der Serie).
+function zusatzGeplant(h) {
+  const grund = d => {
+    if (keineFahrtAm(d)) return "keine Fahrt";
+    const a = abwesenheitAm(d);
+    return !a ? null : a.grund === "krank" ? "krank" : a.grund === "urlaub" || a.grund === "dienstreise" ? abwesenheitName(a) : "abwesend";
+  };
+  return daten.zusatzFahrtage.filter(d => d >= h && istZusatzFahrtag(d) && !radtagAm(d)).map(datum => ({ datum, grund: grund(datum) }));
+}
+// Tipp auf „Auch heute fahren“ bzw. „Auch am Mi 23.12. fahren“ (mit „Rückgängig“).
+// Die Ansicht kann älter sein als das Angebot (Ende der Rückfahrt, Mitternacht):
+// dann nur neu zeichnen. Nach „Auch heute fahren“ zeigt der Reiter den heutigen Tag.
+function zusatzHinzufuegen(datum, jetzt = Date.now()) {
+  const an = zusatzAngebote(jetzt), h = isoAusDate(new Date(jetzt));
+  if (!datum || (datum !== an.heute && datum !== an.naechster)) { zeichnen(); meldung("Nicht mehr möglich – Ansicht aktualisiert"); return; }
+  if (datum === h) wetterWahl = null;
+  mitRueckgaengig(() => { daten.zusatzFahrtage = daten.zusatzFahrtage.concat([datum]).sort(); },
+    (datum === h ? "Heute, " : "") + tagKurz(datum, h) + " ist zusätzlicher Fahrtag");
+  if (datum === h) nachOben();
+}
+function zusatzZuruecknehmen(datum, jetzt = Date.now()) {
+  if (!daten.zusatzFahrtage.includes(datum)) { zeichnen(); return; }
+  mitRueckgaengig(() => { daten.zusatzFahrtage = daten.zusatzFahrtage.filter(d => d !== datum); },
+    "Zusätzlicher Fahrtag " + tagKurz(datum, isoAusDate(new Date(jetzt))) + " zurückgenommen");
+}
+
 // ---------- Auswahl im Reiter Wetter (Umschalter) ----------
 
 // Ein Tipp im Umschalter gilt nur im Arbeitsspeicher und nur, bis sich die
@@ -183,12 +238,13 @@ let wetterWahl = null; // { wert, schluessel }
 // Auswahl im Reiter Wetter: „Heute“ (an einem Fahrtag nach dem Ende der Fahrt bis
 // 24:00), „Nächster“ (der nächste Fahrtag; vor dem Ende der Fahrt ist das heute)
 // und der weitere Ort, wenn er aktiv ist. Voreinstellung „Heute“ bis 2 Stunden
-// nach dem Ende der Rückfahrt, danach „Nächster“.
+// nach dem Ende der Rückfahrt, danach „Nächster“. „Heute“ gibt es (ab 6a) auch ohne
+// nächsten Fahrtag: ein zusätzlicher Fahrtag ohne eingestellte Fahrtage.
 function wetterAuswahl(jetzt, n, w = daten.einstellungen.wetter, abw = null, mitStrecke = true) {
   const h = isoAusDate(new Date(jetzt)), optionen = [];
   let vorgabe = null;
   if (mitStrecke) {
-    if (n && !n.heute && zaehltAlsFahrtag(h)) {
+    if (!(n && n.heute) && zaehltAlsFahrtag(h)) {
       optionen.push({ wert: "heute", titel: "Heute", datum: h });
       if (jetzt < fahrtEnde(h, w, abw) + HEUTE_VORGABE_MIN * MINUTE_MS) vorgabe = "heute";
     }

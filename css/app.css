@@ -351,6 +351,12 @@ button.link { background: transparent; color: var(--akzent); padding: 0 2px; min
 .rm-gesamt { margin: 4px 0 6px; font-weight: 500; }
 /* Abwesenheit (ab 5g): Hinweis unter der Überschrift des nächsten Fahrtags */
 .abwesend { margin: -4px 0 6px; color: var(--text2); font-size: 15px; }
+/* Zusätzliche Fahrtage (ab 6a): unter den Fahrt-Karten, Tasten untereinander */
+.zusatz { margin-top: 12px; }
+.zusatz > button { margin-top: 8px; }
+.zusatz-zeile { font-size: 15px; }
+.zusatz-zeile .nowrap { white-space: nowrap; }
+.zusatz-zeile button.link { font-size: 15px; min-height: 44px; }
 .rueckmeldung label { margin-top: 4px; }
 /* Nur für VoiceOver (Ansage nach einem Tipp) */
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -374,6 +380,8 @@ dialog .karte.eintrag-fahrt { border: 1px solid var(--linie); box-shadow: none; 
 .wetter-auswahl .auswahl-titel { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wetter-auswahl .auswahl-datum { font-size: 13px; font-weight: 400; }
 /* Umschalter oben in den Reitern Wartung und Fahrten */
+/* Anzeigedauer von „Rückgängig“ (Einstellungen → Bedienung, ab 6a) */
+.dauer-umschalter { margin: 8px 0 0; }
 .reiter-umschalter { margin: 8px 0 4px; background: var(--karte); }
 /* Wege zu anderen Stellen („Alle Einträge ›“, „‹ Einstellungen“) */
 button.weg { display: block; padding: 8px 0; min-height: 44px; text-align: left; font-weight: 500; }

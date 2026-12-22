@@ -33,9 +33,9 @@ function tageVonBis(von, bis) {
   for (let d = von; d <= bis; d = plusTage(d, 1)) tage.push(d);
   return tage;
 }
-// Eingestellte Fahrtage im Zeitraum und wie viele davon einen Eintrag haben
+// Fahrtage im Zeitraum (eingestellte und zusätzliche) und wie viele davon einen Eintrag haben
 function fahrtageImZeitraum(von, bis, fahrtage = daten.einstellungen.fahrtage) {
-  const tage = tageVonBis(von, bis).filter(d => fahrtage.includes(isoWochentag(d)));
+  const tage = tageVonBis(von, bis).filter(d => istFahrtag(d, fahrtage));
   return { fahrtage: tage.length, mitEintrag: tage.filter(d => eintragAm(d)).length };
 }
 // Abwesenheit, die sich mit von–bis überschneidet (außer der mit "ohneId"), sonst null
@@ -43,13 +43,13 @@ function abwesenheitUeberschneidung(von, bis, ohneId = null, liste = daten.abwes
   return liste.find(a => a.id !== ohneId && a.von <= bis && von <= a.bis) || null;
 }
 // Für den Hinweis beim nächsten Fahrtag: die zuletzt endende Abwesenheit zwischen
-// heute (h) und dem Fahrtag (datum), die mindestens einen eingestellten Fahrtag
-// umfasst; sonst null. Liegt kein Fahrtag mehr in Sicht (datum null), die
+// heute (h) und dem Fahrtag (datum), die mindestens einen Fahrtag (eingestellt oder
+// zusätzlich) umfasst; sonst null. Liegt kein Fahrtag mehr in Sicht (datum null), die
 // Abwesenheit am heutigen Tag.
-function abwesenheitVorFahrtag(h, datum, fahrtage = daten.einstellungen.fahrtage, liste = daten.abwesenheiten) {
+function abwesenheitVorFahrtag(h, datum, fahrtage = daten.einstellungen.fahrtage, liste = daten.abwesenheiten, zusatz = daten.zusatzFahrtage) {
   const bis = datum ? plusTage(datum, -1) : h;
   return liste.filter(a => a.bis >= h && a.von <= bis &&
-    tageVonBis(a.von > h ? a.von : h, a.bis < bis ? a.bis : bis).some(d => fahrtage.includes(isoWochentag(d))))
+    tageVonBis(a.von > h ? a.von : h, a.bis < bis ? a.bis : bis).some(d => istFahrtag(d, fahrtage, zusatz)))
     .reduce((m, a) => !m || a.bis > m.bis ? a : m, null);
 }
 // "Urlaub bis So 03.01." bzw. "Abwesend bis …"
@@ -151,12 +151,12 @@ async function abwesenheitLoeschen(id) {
 
 // ---------- Statistik: abwesende Fahrtage je Jahr ----------
 
-// Eingestellte Fahrtage in Abwesenheiten bis zum Stichtag, ohne Tage mit Fahrt, je
+// Fahrtage (eingestellte und zusätzliche) in Abwesenheiten bis zum Stichtag, ohne Tage mit Fahrt, je
 // Jahr (neueste zuerst) und Grund: [{ jahr, tage, gruende: { urlaub: 15, … } }]
 function abwesendeFahrtage(h = heute(), fahrtage = daten.einstellungen.fahrtage) {
   const jahre = {};
   daten.abwesenheiten.forEach(a => tageVonBis(a.von, a.bis < h ? a.bis : h).forEach(d => {
-    if (!fahrtage.includes(isoWochentag(d)) || radtagAm(d)) return;
+    if (!istFahrtag(d, fahrtage) || radtagAm(d)) return;
     const j = jahre[d.slice(0, 4)] || (jahre[d.slice(0, 4)] = { jahr: Number(d.slice(0, 4)), tage: 0, gruende: {} });
     const g = a.grund || "ohne";
     j.tage++; j.gruende[g] = (j.gruende[g] || 0) + 1;

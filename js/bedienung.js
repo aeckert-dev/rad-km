@@ -155,6 +155,8 @@ const AKTIONEN = {
   "abwesenheit-loeschen": el => abwesenheitLoeschen(el.dataset.id),
   "abwesenheit-fruehere": () => abwesenheitFruehereSchalten(),
   "als-abwesenheit": el => abwesenheitFormular(null, el.dataset.von, el.dataset.bis),
+  "zusatz-hinzufuegen": el => zusatzHinzufuegen(el.dataset.datum),
+  "zusatz-zuruecknehmen": el => zusatzZuruecknehmen(el.dataset.datum),
   "rueckmeldung-alle": el => rueckmeldungAllesPasste(el.dataset.id, el.dataset.fahrt, !!el.dataset.detail),
   "rueckmeldung-feld": el => rueckmeldungFeldSchalten(el),
   "rueckmeldung-fertig": el => rueckmeldungFertig(el.dataset.id, el.dataset.fahrt),
@@ -162,6 +164,7 @@ const AKTIONEN = {
   "wetter-nachtragen": () => wetterNachtragen(),
 
   "rueckgaengig": () => rueckgaengig(),
+  "rueckgaengig-dauer": el => rueckgaengigDauerSetzen(Number(el.dataset.sekunden)),
   "neu-laden": () => neuLaden(),
   "sichern": () => jetztSichern(),
   "sicherung-teilen": () => {

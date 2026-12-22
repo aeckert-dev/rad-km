@@ -61,11 +61,11 @@ function bildWetter(jetzt = Date.now()) {
     });
     warnungen = a.ort.warnungen;
   } else if (wahl === "heute") {
-    html += fahrtagHtml(a.heute, "Heute, " + wochentag(h) + " " + kurzDatum(h), null, alt, jetzt);
+    html += fahrtagHtml(a.heute, "Heute, " + wochentag(h) + " " + kurzDatum(h) + (istZusatzFahrtag(h) ? " · zusätzlich" : ""), null, alt, jetzt);
     warnungen = a.heute.warnungen;
   } else if (a.fahrtageLeer) {
     html += '<div class="hinweis info" style="margin-top:8px"><strong>Keine Fahrtage eingestellt</strong><br>' +
-      'Lege fest, an welchen Wochentagen du zur Arbeit fährst. Dann zeigen Übersicht und Reiter Wetter immer den nächsten Fahrtag.</div>' +
+      'Lege fest, an welchen Wochentagen du zur Arbeit fährst. Dann zeigen Übersicht und Reiter Wetter immer den nächsten Fahrtag. Einen einzelnen Tag kannst du auch direkt hier hinzufügen.</div>' +
       wegZuEinstellungen("Fahrtage festlegen", "fahrtage");
   } else if (!a.naechster) {
     html += '<div class="hinweis info" style="margin-top:8px">Kein Fahrtag in Sicht: Alle Fahrtage des nächsten Jahres sind als „Keine Fahrt“ eingetragen oder abwesend.</div>';
@@ -77,6 +77,7 @@ function bildWetter(jetzt = Date.now()) {
     html += fahrtagHtml(a.naechsterTag, fahrtagTitel(a.naechster), a.naechster, alt, jetzt);
     warnungen = a.naechsterTag.warnungen;
   }
+  if (wahl !== "ort") html += zusatzFahrtageHtml(jetzt);
   html += warnungenKarte(warnungen, a, jetzt, wahl === "ort");
   return html + standKarte(a, jetzt) + wegZuEinstellungen("Orte, Fahrzeiten, Kleidung", "", "e-wetter");
 }
@@ -92,6 +93,19 @@ function fahrtagHtml(t, titel, n, alt, jetzt) {
   t.fahrten.forEach(f => { html += fahrtKarte(f, alt); });
   if (t.kleidungsHinweis) html += '<div class="hinweis info">👕 ' + esc(t.kleidungsHinweis) + '</div>';
   return html;
+}
+
+// Unter den Fahrt-Karten (ab 6a, N7): geplante zusätzliche Fahrtage („Zusätzlicher
+// Fahrtag: Mi 23.12. · zurücknehmen“, mit Grund, wenn der Tag zurzeit nicht zählt)
+// und die Angebote „Auch heute fahren“ und „Auch am Mi 23.12. fahren“
+function zusatzFahrtageHtml(jetzt) {
+  const h = isoAusDate(new Date(jetzt)), an = zusatzAngebote(jetzt);
+  const zeilen = zusatzGeplant(h).map(z => { const tag = esc(tagKurz(z.datum, h));
+    return '<div class="zusatz-zeile">Zusätzlicher Fahrtag: ' + tag + (z.grund ? ' (' + esc(z.grund) + ')' : "") +
+      ' <span class="nowrap">· <button type="button" class="link" data-action="zusatz-zuruecknehmen" data-datum="' + z.datum + '" aria-label="zurücknehmen: zusätzlicher Fahrtag ' + tag + '">zurücknehmen</button></span></div>'; });
+  const taste = (datum, text) => datum ? '<button type="button" class="voll" data-action="zusatz-hinzufuegen" data-datum="' + datum + '">' + text + '</button>' : "";
+  const html = zeilen.join("") + taste(an.heute, "Auch heute fahren") + taste(an.naechster, an.naechster && "Auch am " + esc(tagKurz(an.naechster, h)) + " fahren");
+  return html && '<div class="zusatz">' + html + '</div>';
 }
 
 // Umschalter oben im Reiter Wetter: „Heute · Sa 21.11. | Nächster · Mo 23.11. | 📍 Ort“

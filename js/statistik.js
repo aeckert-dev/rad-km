@@ -9,8 +9,8 @@ function istRadtag(e) { return e.typ === "tag" && e.km > 0; }
 // Minuten seit Mitternacht (Ortszeit)
 function minutenJetzt(d = new Date()) { return d.getHours() * 60 + d.getMinutes(); }
 
-// Eingestellte Fahrtage der letzten 14 Tage (bis gestern) ohne Eintrag, ab dem
-// Startdatum; der heutige Tag ab der Uhrzeit "hinweisHeuteAb" (Standard 18:00),
+// Fahrtage der letzten 14 Tage (eingestellte und, ab 6a, zusätzliche; bis gestern)
+// ohne Eintrag, ab dem Startdatum; der heutige Tag ab der Uhrzeit "hinweisHeuteAb" (Standard 18:00),
 // wenn der Schalter "Hinweis schon am selben Tag" (hinweisHeuteAn) an ist (bei
 // einer verschobenen Abfahrt frühestens nach dem Ende der verschobenen Fahrt).
 // "minuten" ist die Uhrzeit am Stichtag; ohne Angabe die aktuelle, wenn der
@@ -19,7 +19,6 @@ function minutenJetzt(d = new Date()) { return d.getHours() * 60 + d.getMinutes(
 function fehlendeFahrtage(h = heute(), minuten = h === heute() ? minutenJetzt() : 0) {
   const f = daten.fahrrad;
   if (!f) return [];
-  const fahrtage = new Set(daten.einstellungen.fahrtage);
   const wochen = new Set(daten.eintraege.filter(e => e.typ === "woche").map(e => montagDerWoche(e.datum)));
   const es = daten.einstellungen;
   // Ab 5e: Ist heute eine Abfahrt verschoben („Abfahrt heute ändern“), erscheint der
@@ -29,22 +28,23 @@ function fehlendeFahrtage(h = heute(), minuten = h === heute() ? minutenJetzt() 
   const bis = es.hinweisHeuteAn && minuten >= ab ? h : plusTage(h, -1);
   const tage = [];
   for (let d = plusTage(h, -14); d <= bis; d = plusTage(d, 1)) {
-    if (d >= f.startdatum && fahrtage.has(isoWochentag(d)) && !eintragAm(d) && !wochen.has(montagDerWoche(d)) && !abwesenheitAm(d)) tage.push(d);
+    if (d >= f.startdatum && istFahrtag(d) && !eintragAm(d) && !wochen.has(montagDerWoche(d)) && !abwesenheitAm(d)) tage.push(d);
   }
   return tage;
 }
 
 // Längste Serie aufeinanderfolgender Fahrtage mit Fahrt (Radtag) von "von" bis
-// "bis". Nur die eingestellten Fahrtage zählen; andere Wochentage unterbrechen
-// die Serie nicht und verlängern sie nicht.
+// "bis". Andere Wochentage unterbrechen die Serie nicht und verlängern sie nicht.
+// Ein zusätzlicher Fahrtag (ab 6a) verlängert sie mit Fahrt; ohne Fahrt (kein
+// Eintrag, „Keine Fahrt“, abwesend) unterbricht er sie nicht, wie ein anderer
+// Wochentag. Ist sein Wochentag selbst Fahrtag, gilt die Regel für Fahrtage.
 function laengsteSerie(von, bis) {
-  const fahrtage = new Set(daten.einstellungen.fahrtage);
   const gefahren = new Set(daten.eintraege.filter(istRadtag).map(e => e.datum));
   let laengste = 0, lauf = 0;
-  if (!fahrtage.size) return 0;
   for (let d = von; d <= bis; d = plusTage(d, 1)) {
-    if (!fahrtage.has(isoWochentag(d))) continue;
-    lauf = gefahren.has(d) ? lauf + 1 : 0;
+    if (!istFahrtag(d)) continue;
+    if (gefahren.has(d)) lauf++;
+    else if (!istZusatzFahrtag(d)) lauf = 0;
     if (lauf > laengste) laengste = lauf;
   }
   return laengste;
@@ -148,10 +148,12 @@ function bildStatistik() {
   html += '<h2>Kennzahlen</h2>';
   if (!k.jahre.length) return html + '<div class="liste"><div class="leer">Noch keine Einträge.</div></div>' + jahreszieleBereich();
   const fahrtage = daten.einstellungen.fahrtage;
+  // Ohne eingestellte Fahrtage gibt es eine Serie nur mit zusätzlichen Fahrtagen (ab 6a)
+  const mitSerie = fahrtage.length > 0 || daten.zusatzFahrtage.some(d => d <= h);
   const zeile = (titel, z, klasse) => '<tr' + (klasse ? ' class="' + klasse + '"' : "") + '><td>' + titel + '</td>' +
     '<td>' + kmText(Math.round(z.km)) + '</td><td>' + z.radtage + '</td>' +
     '<td>' + (z.schnitt === null ? "–" : kmText(Math.round(z.schnitt * 10) / 10)) + '</td>' +
-    '<td>' + z.arbeitstage + '</td><td>' + (fahrtage.length ? z.serie : "–") + '</td></tr>';
+    '<td>' + z.arbeitstage + '</td><td>' + (mitSerie ? z.serie : "–") + '</td></tr>';
   html += '<div class="karte"><table class="tabelle"><thead><tr><th>Jahr</th><th>km</th><th>Rad&shy;tage</th><th>Ø km</th>' +
     '<th>Arbeits&shy;tage</th><th>Serie</th></tr></thead><tbody>' +
     k.jahre.map(z => zeile(String(z.jahr), z)).join("") +
@@ -159,7 +161,7 @@ function bildStatistik() {
     '<p class="klein"><strong>Radtage:</strong> Tage mit mehr als 0 km. <strong>Ø km:</strong> Durchschnitt pro Radtag. ' +
     '<strong>Arbeitstage:</strong> Radtage mit dem Merkmal „Arbeitsweg“. <strong>Serie:</strong> längste Folge aufeinanderfolgender Fahrtage (' +
     (fahrtage.length ? fahrtage.map(t => WOCHENTAGE[t % 7]).join(", ") : "keine eingestellt") +
-    ') mit Fahrt; andere Wochentage unterbrechen sie nicht.<br>Radtage, Ø km, Arbeitstage und Serie ohne Wochensummen.</p>' +
+    ') mit Fahrt; andere Wochentage unterbrechen sie nicht. Ein zusätzlicher Fahrtag verlängert sie mit Fahrt und unterbricht sie ohne Fahrt nicht.<br>Radtage, Ø km, Arbeitstage und Serie ohne Wochensummen.</p>' +
     k.jahre.filter(z => z.wochensummen).map(z => '<p class="klein">' + z.jahr + ': ' +
       (z.wochensummen === 1 ? "1 Wochensumme" : z.wochensummen + " Wochensummen") + ' (' + kmText(z.wochenKm) +
       ' km) in „km“ enthalten, aber nicht als Radtage gezählt.</p>').join("") +

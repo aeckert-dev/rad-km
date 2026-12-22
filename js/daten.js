@@ -33,7 +33,8 @@ function wartungsartenVersion7(mitFenster = true) {
   ];
 }
 function standardEinstellungen() {
-  return { fahrtage: [...STANDARD_FAHRTAGE], jahresziele: [], hinweisHeuteAn: true, hinweisHeuteAb: STANDARD_HINWEIS_HEUTE_AB, wetter: standardWetter() };
+  return { fahrtage: [...STANDARD_FAHRTAGE], jahresziele: [], hinweisHeuteAn: true, hinweisHeuteAb: STANDARD_HINWEIS_HEUTE_AB,
+    rueckgaengigSekunden: STANDARD_RUECKGAENGIG, wetter: standardWetter() };
 }
 // Grenzen der Ampel je Fahrt (Vorschlagswerte)
 function standardAmpel() {
@@ -131,6 +132,7 @@ function leereDaten() {
     vorlagen: [],
     eintraege: [],
     abwesenheiten: [],
+    zusatzFahrtage: [],
     wartungsarten: standardWartungsarten(),
     auftraege: [],
     maengel: []
@@ -318,6 +320,14 @@ const MIGRATIONEN = {
     if (Array.isArray(alt.eintraege)) d.eintraege = alt.eintraege.map(e => istObjekt(e) && istObjekt(e.wetter)
       ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { hin: fahrtAusVersion13(e.wetter.hin), rueck: fahrtAusVersion13(e.wetter.rueck) }) }) : e);
     if (d.abwesenheiten === undefined) d.abwesenheiten = [];
+    return d;
+  },
+  // Version 14 → 15 (Release 6a): zusätzliche Fahrtage (N7, leere Liste) und
+  // Anzeigedauer von „Rückgängig“ (W17, 12 Sekunden wie bisher). Alles andere bleibt.
+  14: alt => {
+    const d = Object.assign({}, alt, { version: 15 });
+    if (d.zusatzFahrtage === undefined) d.zusatzFahrtage = [];
+    if (istObjekt(alt.einstellungen)) d.einstellungen = Object.assign({ rueckgaengigSekunden: 12 }, alt.einstellungen);
     return d;
   }
 };
@@ -917,7 +927,10 @@ function pruefen(d) {
   if (typeof hinweisHeuteAn !== "boolean") fehler("Einstellungen: „hinweisHeuteAn“ muss true oder false sein.");
   const hinweisHeuteAb = es.hinweisHeuteAb === undefined ? STANDARD_HINWEIS_HEUTE_AB : es.hinweisHeuteAb;
   if (!istUhrzeit(hinweisHeuteAb)) fehler("Einstellungen: „hinweisHeuteAb“ muss eine Uhrzeit im Format HH:MM sein (ohne Hinweis am selben Tag: hinweisHeuteAn false).");
-  erg.einstellungen = { fahrtage, jahresziele, hinweisHeuteAn, hinweisHeuteAb, wetter: wetterPruefen(es.wetter, fehler) };
+  // Anzeigedauer von „Rückgängig“ (ab Version 15): eine der wählbaren Stufen
+  const rueckgaengigSekunden = es.rueckgaengigSekunden === undefined ? STANDARD_RUECKGAENGIG : es.rueckgaengigSekunden;
+  if (!RUECKGAENGIG_STUFEN.includes(rueckgaengigSekunden)) fehler("Einstellungen: „rueckgaengigSekunden“ muss " + RUECKGAENGIG_STUFEN.slice(0, -1).join(", ") + " oder " + RUECKGAENGIG_STUFEN[RUECKGAENGIG_STUFEN.length - 1] + " sein.");
+  erg.einstellungen = { fahrtage, jahresziele, hinweisHeuteAn, hinweisHeuteAb, rueckgaengigSekunden, wetter: wetterPruefen(es.wetter, fehler) };
 
   // Vorlagen
   erg.vorlagen = objekte(d.vorlagen, "vorlagen").map((v, i) => {
@@ -971,6 +984,14 @@ function pruefen(d) {
     const vor = erg.abwesenheiten[i - 1];
     if (vor && a.von <= vor.bis) fehler("Abwesenheiten " + datumText(vor.von) + "–" + datumText(vor.bis) + " und " + datumText(a.von) + "–" + datumText(a.bis) + " überschneiden sich.");
   });
+
+  // Zusätzliche Fahrtage (ab Version 15): Liste von Daten (Texte ohne id), ohne
+  // Doppelte; gespeichert aufsteigend sortiert
+  erg.zusatzFahrtage = liste(d.zusatzFahrtage, "zusatzFahrtage").map((z, i) => {
+    if (!istGueltigesDatum(z)) fehler("Zusätzlicher Fahrtag Nr. " + (i + 1) + ": Datum ist ungültig (Format JJJJ-MM-TT).");
+    return z;
+  }).sort();
+  erg.zusatzFahrtage.forEach((z, i) => { if (erg.zusatzFahrtage[i - 1] === z) fehler("Der zusätzliche Fahrtag " + datumText(z) + " kommt doppelt vor."); });
 
   // Wartungsarten: Aufträge (mit Zeitfenster, Intervall, einmalig oder ohne
   // Fälligkeit) und Aufgaben (Intervall, Bauteil, Standard-Zuordnung)

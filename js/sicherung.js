@@ -47,7 +47,8 @@ function gleicherInhalt(a, b) { return JSON.stringify(kanonisch(a)) === JSON.str
 
 // Je Liste: fehlen = nur im aktuellen Stand (neuer als die Sicherung),
 // nurSicherung = nur in der Sicherung, geaendert = in beiden, aber verschieden.
-// Einträge werden über das Datum zugeordnet, alles andere über die Kennung.
+// Einträge und zusätzliche Fahrtage (Liste von Daten ohne Kennung, ab Version 15)
+// werden über das Datum zugeordnet, alles andere über die Kennung.
 // Berechnete Kilometerstände erledigter Aufträge zählen nicht als Unterschied.
 function datenVergleichen(sicherung, aktuell) {
   const liste = (alt, neu, schluessel, inhalt = x => x) => {
@@ -71,6 +72,7 @@ function datenVergleichen(sicherung, aktuell) {
     auftraege: liste(sicherung.auftraege, aktuell.auftraege, nachId, ohneBerechnetenKm),
     maengel: liste(sicherung.maengel, aktuell.maengel, nachId),
     abwesenheiten: liste(sicherung.abwesenheiten, aktuell.abwesenheiten, nachId),
+    zusatzFahrtage: liste(sicherung.zusatzFahrtage, aktuell.zusatzFahrtage, z => z),
     fahrrad: !gleicherInhalt(sicherung.fahrrad, aktuell.fahrrad),
     einstellungen: !gleicherInhalt(sicherung.einstellungen, aktuell.einstellungen)
   };
@@ -104,7 +106,8 @@ const VERGLEICH_BEZEICHNUNG = {
   maengel: ["Mangel", "Mängel"],
   vorlagen: ["Vorlage", "Vorlagen"],
   wartungsarten: ["Wartungsart", "Wartungsarten"],
-  abwesenheiten: ["Abwesenheit", "Abwesenheiten"]
+  abwesenheiten: ["Abwesenheit", "Abwesenheiten"],
+  zusatzFahrtage: ["zusätzlicher Fahrtag", "zusätzliche Fahrtage"]
 };
 // Unterschiede als Text: "fehlen" (nur Neues seit der Sicherung) und "sonst"
 function unterschiedTexte(v, h) {
@@ -112,7 +115,7 @@ function unterschiedTexte(v, h) {
   Object.keys(VERGLEICH_BEZEICHNUNG).forEach(k => {
     const [einzahl, mehrzahl] = VERGLEICH_BEZEICHNUNG[k];
     const anzahl = n => n + " " + (n === 1 ? einzahl : mehrzahl);
-    const tage = liste => k === "eintraege" ? " (" + datumsBereiche(liste, h) + ")" : "";
+    const tage = liste => k === "eintraege" || k === "zusatzFahrtage" ? " (" + datumsBereiche(liste, h) + ")" : "";
     const x = v[k];
     if (x.fehlen.length) fehlen.push(anzahl(x.fehlen.length) + (x.fehlen.length === 1 ? " fehlt" : " fehlen") + tage(x.fehlen));
     if (x.nurSicherung.length) sonst.push(anzahl(x.nurSicherung.length) + " nur in der Sicherung" + tage(x.nurSicherung));
@@ -328,7 +331,8 @@ async function importDateiGewaehlt(datei) {
     neu.wartungsarten.length + " Wartungsarten, " + auftraegeText(neu.auftraege) + ", " + neu.maengel.length + " Mängel" +
     (neu.maengel.length ? " (davon " + neu.maengel.filter(m => m.status === "offen").length + " offen)" : "") +
     (ziele ? ", " + (ziele === 1 ? "1 Jahresziel" : ziele + " Jahresziele") : "") +
-    (neu.abwesenheiten.length ? ", " + (neu.abwesenheiten.length === 1 ? "1 Abwesenheit" : neu.abwesenheiten.length + " Abwesenheiten") : "") + ".<br><br>" +
+    (neu.abwesenheiten.length ? ", " + (neu.abwesenheiten.length === 1 ? "1 Abwesenheit" : neu.abwesenheiten.length + " Abwesenheiten") : "") +
+    (neu.zusatzFahrtage.length ? ", " + (neu.zusatzFahrtage.length === 1 ? "1 zusätzlicher Fahrtag" : neu.zusatzFahrtage.length + " zusätzliche Fahrtage") : "") + ".<br><br>" +
     "<strong>Alle vorhandenen Daten in der App werden ersetzt.</strong> Fortfahren?";
   if (!await frage(zusammenfassung, "Importieren und ersetzen", "Abbrechen", true)) return;
   daten = neu;
