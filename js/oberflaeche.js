@@ -45,7 +45,8 @@ let toastTimer;
 let rueckgaengigStand = null;
 
 // Kurze Meldung unten. { rueckgaengig: true } zeigt daneben "Rückgängig";
-// jede andere Meldung beendet ein noch offenes Rückgängig-Angebot.
+// jede andere Meldung beendet ein noch offenes Rückgängig-Angebot. Wie lange sie
+// mit „Rückgängig“ stehen bleibt, steht in den Einstellungen (ab 6a, W17).
 function meldung(text, optionen = {}) {
   const t = document.getElementById("toast");
   const mitKnopf = !!optionen.rueckgaengig;
@@ -55,7 +56,7 @@ function meldung(text, optionen = {}) {
   t.classList.toggle("mit-knopf", mitKnopf);
   t.classList.add("sichtbar");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(meldungAus, optionen.dauer || (mitKnopf ? RUECKGAENGIG_MS : 1800));
+  toastTimer = setTimeout(meldungAus, optionen.dauer || (mitKnopf ? daten.einstellungen.rueckgaengigSekunden * 1000 : 1800));
 }
 function meldungAus() {
   clearTimeout(toastTimer);

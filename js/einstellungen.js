@@ -131,9 +131,26 @@ function bildEinstellungen() {
   html += '<h2>Wartung</h2><div class="liste">' +
     seitenZeile("wartungsarten", "Wartungsarten", auftraege + (auftraege === 1 ? " Auftrag" : " Aufträge") + ", " + aufgaben + (aufgaben === 1 ? " Aufgabe" : " Aufgaben")) + '</div>';
 
+  html += bedienungBereich();
+
   html += '<h2>Über Rad-km</h2><div class="karte">' +
     detailListe([["App-Version", APP_VERSION], ["Datenversion", String(DATEN_VERSION)]]) + '</div>';
   return html;
+}
+
+// Abschnitt „Bedienung“ (ab 6a, W17): wie lange eine Meldung mit „Rückgängig“ stehen bleibt
+function bedienungBereich() {
+  const s = daten.einstellungen.rueckgaengigSekunden;
+  return '<h2>Bedienung</h2><div class="karte"><div>Meldung mit „Rückgängig“ zeigen</div>' +
+    '<div class="umschalter dauer-umschalter" role="group" aria-label="Meldung mit „Rückgängig“ zeigen">' + RUECKGAENGIG_STUFEN.map(n =>
+      '<button type="button" data-action="rueckgaengig-dauer" data-sekunden="' + n + '" aria-label="' + n + ' Sekunden" aria-pressed="' + (n === s) + '"' + (n === s ? ' class="aktiv"' : "") + '>' + n + ' s</button>').join("") +
+    '</div><div class="feldhinweis">So lange kannst du z. B. ein Löschen zurücknehmen. Gilt ab der nächsten Meldung.</div></div>';
+}
+// Stufe angetippt: sofort speichern
+function rueckgaengigDauerSetzen(sekunden) {
+  if (!RUECKGAENGIG_STUFEN.includes(sekunden) || sekunden === daten.einstellungen.rueckgaengigSekunden) return;
+  daten.einstellungen.rueckgaengigSekunden = sekunden;
+  if (speichern()) { zeichnen(); meldung("„Rückgängig“ bleibt " + sekunden + " Sekunden"); }
 }
 
 // Einstellungen → Fahrrad

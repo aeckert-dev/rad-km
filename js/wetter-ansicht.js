@@ -102,7 +102,7 @@ function zusatzFahrtageHtml(jetzt) {
   const h = isoAusDate(new Date(jetzt)), an = zusatzAngebote(jetzt);
   const zeilen = zusatzGeplant(h).map(z => { const tag = esc(tagKurz(z.datum, h));
     return '<div class="zusatz-zeile">Zusätzlicher Fahrtag: ' + tag + (z.grund ? ' (' + esc(z.grund) + ')' : "") +
-      ' · <button type="button" class="link" data-action="zusatz-zuruecknehmen" data-datum="' + z.datum + '" aria-label="zurücknehmen: zusätzlicher Fahrtag ' + tag + '">zurücknehmen</button></div>'; });
+      ' <span class="nowrap">· <button type="button" class="link" data-action="zusatz-zuruecknehmen" data-datum="' + z.datum + '" aria-label="zurücknehmen: zusätzlicher Fahrtag ' + tag + '">zurücknehmen</button></span></div>'; });
   const taste = (datum, text) => datum ? '<button type="button" class="voll" data-action="zusatz-hinzufuegen" data-datum="' + datum + '">' + text + '</button>' : "";
   const html = zeilen.join("") + taste(an.heute, "Auch heute fahren") + taste(an.naechster, an.naechster && "Auch am " + esc(tagKurz(an.naechster, h)) + " fahren");
   return html && '<div class="zusatz">' + html + '</div>';

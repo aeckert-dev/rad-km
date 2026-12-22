@@ -164,6 +164,7 @@ const AKTIONEN = {
   "wetter-nachtragen": () => wetterNachtragen(),
 
   "rueckgaengig": () => rueckgaengig(),
+  "rueckgaengig-dauer": el => rueckgaengigDauerSetzen(Number(el.dataset.sekunden)),
   "neu-laden": () => neuLaden(),
   "sichern": () => jetztSichern(),
   "sicherung-teilen": () => {

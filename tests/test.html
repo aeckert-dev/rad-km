@@ -580,7 +580,7 @@ async function start() {
     const toast = () => [w.document.getElementById("toast-text").textContent, !w.document.getElementById("toast-knopf").hidden];
     const datenText = () => JSON.stringify(kanonisch(w.eval("daten")));
     const vorher = datenText(), speicherVorher = localStorage.getItem(TEST_SCHLUESSEL);
-    gleich("Angebot gilt 12 Sekunden (Release 4c, vorher 6 s)", w.eval("RUECKGAENGIG_MS"), 12000);
+    gleich("Angebot gilt ohne Änderung 12 Sekunden (Release 4c, vorher 6 s; ab 6a einstellbar)", [w.eval("STANDARD_RUECKGAENGIG"), w.eval("daten.einstellungen.rueckgaengigSekunden")], [12, 12]);
     frageAntwort = false;
     await w.eintragLoeschen("e-tag1");
     gleich("Rückfrage mit „Abbrechen“: nichts gelöscht", w.eval("daten.eintraege.length"), 6);
@@ -1876,7 +1876,7 @@ async function start() {
     w.eval("aktiverTab = 'einstellungen'; einstellungenSeite = null; zeichnen()");
     const einstW = w.document.getElementById("inhalt");
     gleich("Einstellungen: Abschnitte der Hauptseite (Release 5b)", [...einstW.querySelectorAll("h2")].map(h => h.textContent),
-      ["Fahrrad", "Datensicherung", "Fahrten", "Wetter", "Wartung", "Über Rad-km"]);
+      ["Fahrrad", "Datensicherung", "Fahrten", "Wetter", "Wartung", "Bedienung", "Über Rad-km"]);
     w.eval("einstellungenSeite = 'vorlagen'; zeichnen()");
     wahr("Vorlagen in den Einstellungen: Liste, ▲/▼ und „+ Neue Vorlage“", einstW.querySelectorAll('[data-action="vorlage-bearbeiten"]').length === 2 &&
       einstW.querySelector('[data-action="vorlage-runter"][data-id="v1"]') && einstW.querySelector('[data-action="vorlage-neu"]'));
@@ -7217,6 +7217,45 @@ async function start() {
     daten89();
     wetterLeeren();
     w.eval("aktiverTab = 'uebersicht'; zeichnen()");
+
+    // -------------------------------------------------------------
+    // 90. Anzeigedauer von „Rückgängig“ (W17, Release 6a)
+    // -------------------------------------------------------------
+    abschnitt("90. Anzeigedauer von „Rückgängig“ (W17): Stufen 5 / 8 / 12 / 20 / 30 s in den Einstellungen, Vorgabe 12, wirkt ab der nächsten Meldung");
+    const setTimeoutEcht90 = w.setTimeout, rahmen90 = { width: w.frameElement.style.width, height: w.frameElement.style.height };
+    // Dauer der Meldung, die "fn" zeigt (der Zeitgeber wird nur aufgezeichnet)
+    const dauer90 = fn => { const z = []; w.setTimeout = (f, ms) => { z.push(ms); return setTimeoutEcht90(() => {}, 0); }; try { fn(); } finally { w.setTimeout = setTimeoutEcht90; } return z[z.length - 1]; };
+    const tasten90 = () => [...w.document.querySelectorAll('#inhalt [data-action="rueckgaengig-dauer"]')];
+    w.eval("daten = leereDaten(); aktiverTab = 'einstellungen'; einstellungenSeite = null; zeichnen()");
+    gleich("Einstellungen → Bedienung, direkt vor „Über Rad-km“: fünf Stufen, Vorgabe 12 s gewählt, mit „Sekunden“ für VoiceOver",
+      [[...w.document.querySelectorAll("#inhalt h2")].slice(-2).map(h => h.textContent), tasten90().map(b => b.textContent + (b.classList.contains("aktiv") && b.getAttribute("aria-pressed") === "true" ? " *" : "")), tasten90()[0].getAttribute("aria-label")],
+      [["Bedienung", "Über Rad-km"], ["5 s", "8 s", "12 s *", "20 s", "30 s"], "5 Sekunden"]);
+    const stufen90 = [5, 8, 20, 30, 12].map(s => {
+      const eigene = dauer90(() => tasten90().find(b => b.dataset.sekunden === String(s)).click());
+      return [toast(), eigene, JSON.parse(localStorage.getItem(TEST_SCHLUESSEL)).einstellungen.rueckgaengigSekunden, tasten90().find(b => b.classList.contains("aktiv")).textContent,
+        dauer90(() => w.keineFahrt("2026-10-" + String(s).padStart(2, "0"))), dauer90(() => w.meldung("Gespeichert")), dauer90(() => w.meldung("Sicherung", { dauer: 4000 }))];
+    });
+    gleich("Jede Stufe: sofort gespeichert (Meldung 1,8 s ohne Knopf), gilt für die nächste Meldung mit „Rückgängig“ („Keine Fahrt“); Meldungen ohne Knopf bleiben bei 1,8 s bzw. ihrer eigenen Dauer",
+      stufen90, [5, 8, 20, 30, 12].map(s => [["„Rückgängig“ bleibt " + s + " Sekunden", false], 1800, s, s + " s", s * 1000, 1800, 4000]));
+    dauer90(() => w.keineFahrt("2026-10-06"));
+    const offen90 = !!w.eval("rueckgaengigStand");
+    tasten90()[0].click();
+    gleich("Ein offenes „Rückgängig“ endet mit der Änderung (sie würde sonst überschrieben); ein Tipp auf die gewählte Stufe ändert nichts",
+      [offen90, w.eval("rueckgaengigStand"), (w.meldungAus(), tasten90()[0].click(), w.document.getElementById("toast").classList.contains("sichtbar"))], [true, null, false]);
+    // Die Meldung verschwindet wirklich erst nach der gewählten Zeit
+    w.eval("daten.einstellungen.rueckgaengigSekunden = 0.05");
+    w.meldung("Test", { rueckgaengig: true });
+    const sichtbar90 = !w.document.getElementById("toast-knopf").hidden;
+    await warten(250);
+    gleich("Nach Ablauf verschwinden Meldung und „Rückgängig“", [sichtbar90, w.document.getElementById("toast-knopf").hidden], [true, true]);
+    w.eval("daten.einstellungen.rueckgaengigSekunden = 12");
+    Object.assign(w.frameElement.style, { width: "375px", height: "812px" });
+    w.eval("zeichnen()");
+    const r90 = tasten90().map(b => b.getBoundingClientRect());
+    gleich("Bei 375 pt: fünf gleich breite Tasten in einer Zeile, mindestens 44 pt hoch, Text passt",
+      [new Set(r90.map(r => Math.round(r.top))).size, r90.every(r => r.height >= 44 && Math.abs(r.width - r90[1].width) < 2), tasten90().every(b => b.scrollWidth <= b.clientWidth + 1)], [1, true, true]);
+    Object.assign(w.frameElement.style, rahmen90);
+    w.eval("daten = leereDaten(); aktiverTab = 'uebersicht'; zeichnen()");
   } catch (e) {
     zeile(false, "Unerwarteter Fehler: " + e.message, e.stack);
   } finally {
