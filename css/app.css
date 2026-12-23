@@ -372,6 +372,15 @@ button.link { background: transparent; color: var(--akzent); padding: 0 2px; min
 input[aria-invalid="true"] { border-color: var(--orange); }
 .v-zeit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .v-zeit[hidden] { display: none; }
+/* Rückfahrt mit Unterbrechung (ab 6c) */
+.v-teil { font-weight: 600; margin-top: 12px; }
+.v-aufenthalt { margin-top: 12px; color: var(--text2); }
+.v-wegpunkt { margin-top: 12px; }
+.v-wegpunkt .umschalter { margin-top: 4px; }
+.v-wegpunkt .umschalter button { padding: 6px 4px; font-size: 14px; line-height: 1.2; }
+.plan-schalter { align-items: center; min-height: 44px; margin: 8px 0 0; font-size: 16px; }
+.aufenthalt { margin: 10px 0; padding-left: 14px; color: var(--text2); font-size: 15px; }
+.teil-weg { margin-bottom: 4px; overflow-wrap: anywhere; }
 .schnell .geplant { font-weight: 700; white-space: nowrap; }
 /* Nur für VoiceOver (Ansage nach einem Tipp) */
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

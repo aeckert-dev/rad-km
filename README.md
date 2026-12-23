@@ -16,6 +16,9 @@ ist für das iPhone optimiert.
 - **Tagesplan** (seit 6b): vor der Fahrt wählen, welche Vorlage du an diesem
   Fahrtag fährst; Ampel, Kleidung, Wind und beste Abfahrt richten sich nach
   deren Zeiten
+- **Rückfahrt mit Unterbrechung** (seit 6c): von der Arbeit erst zu einem Termin,
+  dann nach Hause – zwei Teile mit eigener Zeit, Strecke und Ampel, eine
+  gemeinsame Kleidungsempfehlung
 - Bis zu 3 Wegpunkte: Wind je Teilstrecke, Temperatur, Regen und Warnungen auch
   unterwegs; Orte mit 4 Nachkommastellen (ca. 10 m), auf Wunsch in Apple Karten
   gezeigt; Ortssuche mit Vorschlägen beim Tippen, Koordinaten und Links aus
@@ -101,11 +104,11 @@ festgelegt hast:
 
 | Dienst | Wofür | Was gesendet wird |
 |---|---|---|
-| [Open-Meteo](https://open-meteo.com/) (`api.open-meteo.com`) | Vorhersage, Modell ICON des Deutschen Wetterdienstes, mit Sonnenauf- und -untergang (in derselben Abfrage); ab 5d auch Luftfeuchte und Globalstrahlung für „gefühlt beim Fahren“ (dieselbe Abfrage, keine weiteren Daten) | die auf 3 Nachkommastellen gerundeten Koordinaten (ca. 100 m) von Wohn- und Arbeitsort und den Wegpunkten; ist der weitere Ort aktiv, seit 5e zusätzlich (in derselben Abfrage) auch seine |
+| [Open-Meteo](https://open-meteo.com/) (`api.open-meteo.com`) | Vorhersage, Modell ICON des Deutschen Wetterdienstes, mit Sonnenauf- und -untergang (in derselben Abfrage); ab 5d auch Luftfeuchte und Globalstrahlung für „gefühlt beim Fahren“ (dieselbe Abfrage, keine weiteren Daten) | die auf 3 Nachkommastellen gerundeten Koordinaten (ca. 100 m) von Wohn- und Arbeitsort und den Wegpunkten; ist der weitere Ort aktiv, seit 5e zusätzlich (in derselben Abfrage) auch seine; seit 6c ebenso die der Zwischenziele aller Vorlagen mit Unterbrechung |
 | [Deutscher Wetterdienst](https://www.dwd.de/) (GeoServer `maps.dwd.de`) | amtliche Warnungen für die Gemeinde jedes Orts (auch der Wegpunkte und des aktiven weiteren Orts). Ab 5d auch der Namensvorschlag im Formular eines Orts, wenn du Koordinaten einfügst oder den Standort übernimmst | dieselben gerundeten Koordinaten |
 | [Bright Sky](https://brightsky.dev/) (`api.brightsky.dev`) | nur wenn der DWD nicht erreichbar ist: dieselben amtlichen Warnungen des DWD | dieselben gerundeten Koordinaten |
 | Ortssuche von Open-Meteo (`geocoding-api.open-meteo.com`) | Ort beim Festlegen suchen; ab 5d schon beim Tippen (ab 3 Zeichen, 400 ms nach der letzten Eingabe; ohne Treffer ein zweites Mal mit der anderen Schreibweise der Umlaute) | nur der eingegebene Text (Name oder PLZ) |
-| Rückblick von Open-Meteo (`historical-forecast-api.open-meteo.com`) | nur nach „Wetter nachtragen …“ und deiner Bestätigung: das Wetter vergangener Fahrten zur Arbeit (ab 5d mit Luftfeuchte und Globalstrahlung, auch zum Ergänzen der Werte „beim Fahren“) | die gerundeten Koordinaten von Wohn- und Arbeitsort und den Wegpunkten und der Zeitraum (Datum von–bis) |
+| Rückblick von Open-Meteo (`historical-forecast-api.open-meteo.com`) | nur nach „Wetter nachtragen …“ und deiner Bestätigung: das Wetter vergangener Fahrten zur Arbeit (ab 5d mit Luftfeuchte und Globalstrahlung, auch zum Ergänzen der Werte „beim Fahren“) | die gerundeten Koordinaten von Wohn- und Arbeitsort, den Wegpunkten und (seit 6c) den Zwischenzielen der betroffenen Fahrten und der Zeitraum (Datum von–bis) |
 | [Apple Karten](https://maps.apple.com/) (`maps.apple.com`) | nur beim Antippen von „In Karten zeigen“ im Formular eines Orts: die Stelle in Apple Karten | die Koordinaten mit 4 Nachkommastellen und der Name des Orts |
 
 - Gespeichert werden Orte mit 4 Nachkommastellen (ca. 10 m); genauere Werte (aus
@@ -125,6 +128,11 @@ festgelegt hast:
   keine Anmeldung, keinen Schlüssel und keine Cookies.
 - Die Orte und Wegpunkte gehören zu den Einstellungen, bleiben auf dem Gerät und
   stehen deshalb auch in der Sicherungsdatei.
+- **Zwischenziele** (seit 6c) stehen an ihrer Vorlage, ebenso auf dem Gerät und in
+  der Sicherung. Ihre gerundeten Koordinaten gehen bei jeder Wetterabfrage mit an
+  die Wetterdienste, auch wenn die Vorlage gerade nicht geplant ist: So hat ein
+  Wechsel des Plans sofort und auch ohne Netz sein Wetter. Orte, die gerundet
+  gleich sind, werden nur einmal abgefragt. Einträge speichern keine Orte.
 - Die zuletzt geladenen Wetterdaten liegen in einem eigenen Zwischenspeicher
   (`localStorage`, Schlüssel `radkm-wetter`). Er gehört nicht zu deinen Daten,
   steht nicht in der Sicherung und darf jederzeit gelöscht werden. Das Laden des
@@ -439,6 +447,29 @@ werden sollen. Ohne deine Zustimmung bleiben sie unverändert.
 Die Kilometer einer geplanten Vorlage ändern die Fahrgeschwindigkeit für „beim
 Fahren“ nicht; sie kommt immer aus Arbeit bzw. dem eigenen Wert.
 
+**Rückfahrt mit Unterbrechung** (seit 6c, nur mit „Arbeitsweg“, nicht bei
+„Arbeit“): für Tage, an denen du von der Arbeit erst zu einem Termin und danach
+nach Hause fährst.
+
+- Bei „Rückfahrt“ gibt es neben „wie Arbeit“ und „eigene Zeit“ die Wahl **mit
+  Unterbrechung**: Abfahrt und Dauer für Teil 1 und für Teil 2. Der **Aufenthalt**
+  ergibt sich aus der Lücke und steht dazwischen, z. B. „Aufenthalt 16:40–17:30
+  (50 Minuten)“.
+- **Zwischenziel (freiwillig):** der Ort des Termins, mit dem Formular wie bei den
+  anderen Orten. Ohne Ort gilt in beiden Teilen die normale Strecke.
+- **Wegpunkte:** Mit Zwischenziel wählst du je Wegpunkt „vor dem Termin“, „nach
+  dem Termin“ (Vorgabe) oder „nicht“. Darunter steht der Weg beider Teile. Die
+  Wahl gehört fest zum Wegpunkt: Umsortieren, Ändern oder Löschen in den
+  Einstellungen verschiebt sie nicht; ein neuer Wegpunkt liegt nach dem Termin.
+- Die Hinfahrt muss vor Teil 1 enden, Teil 1 spätestens mit Beginn von Teil 2 und
+  Teil 2 vor Mitternacht.
+- Die Kilometer gelten weiter für den ganzen Tag.
+- Wählst du später wieder „wie Arbeit“ oder „eigene Zeit“, entfernt das Speichern
+  das Zwischenziel. Das Formular weist vorher darauf hin, die Meldung danach hat
+  „Rückgängig“.
+
+Das Formular ist seit 6c eine eigene Seite („‹ Vorlagen“ führt zurück).
+
 ### Tagesplan
 
 Seit 6b steht im Reiter **Wetter** unter der Überschrift des Fahrtags
@@ -481,6 +512,45 @@ Vorgabe ist Arbeit; dann ist alles wie bisher.
   - Bestehende Einträge und ihr Wetter ändern sich nie.
 - Pläne stehen in der Sicherung; der Import ersetzt sie wie alles andere.
   Vergangene Pläne bleiben gespeichert.
+
+### Rückfahrt mit Unterbrechung
+
+Seit 6c. Ist eine Vorlage mit Unterbrechung geplant (siehe „Vorlagen“), zeigt der
+Reiter **Wetter** Hinfahrt, „Rückfahrt Teil 1“, die Zeile „Aufenthalt
+16:40–17:30“ und „Rückfahrt Teil 2“; mit Zwischenziel steht dabei, von wo nach wo.
+
+- **Je Teil:** Ampel, Regen, Wind mit Pfeilen, Sonne, amtliche Warnungen und „beim
+  Fahren“, für Zeit und Strecke dieses Teils. Eine Zeitleiste hat jeder Teil, die
+  beste Abfahrt nur Teil 2, denn Teil 1 richtet sich nach dem Termin.
+- **Gemeinsam:** eine Karte „Kleidung für die Rückfahrt“. Die Stufe richtet sich
+  nach dem kälteren Teil, Regenzeug gibt es, sobald ein Teil es braucht; es steht
+  dabei, welcher Teil maßgeblich ist, z. B. „Stufe nach Teil 2 · Regenzeug wegen
+  Teil 2“. Auch „Für die Rückfahrt einpacken“ vergleicht damit. Die Karte bleibt
+  im Aufenthalt und in Teil 2 sichtbar, wenn Teil 1 schon „vorbei“ ist.
+- **Kachel in der Übersicht:** die schlechtere Ampel der noch offenen Teile.
+- **Andere:** Der Haken „Rückfahrt mit Unterbrechung“ teilt die Rückfahrt in zwei
+  Teile mit Abfahrt und Dauer, ohne Ort.
+- **Abfahrt ändern** gibt es für jeden Teil getrennt; der andere bleibt, wie er ist.
+  Eine Taste über der Grenze ist ausgegraut, mit Grund. Teil 2 lässt sich auch nach
+  Beginn von Teil 1 noch ändern.
+- **Ende des Fahrtags**, 2-Stunden-Regel, „Fahrtag ohne Eintrag“ und „Wie war die
+  Kleidung?“ richten sich nach dem Ende von Teil 2.
+- **Eintrag:** Er speichert Zeiten und Werte je Teil und die gemeinsame Empfehlung
+  und Rückmeldung. Als begonnen gilt die Rückfahrt mit Teil 1: Ab dann bleiben
+  Stufe und Empfehlung die des Plans, auch wenn du eine Vorlage mit statt ohne
+  Unterbrechung einträgst (oder umgekehrt), und „Neu berechnen“ ändert nur die
+  Wetterwerte des verschobenen Teils.
+- **Auswertung und Statistik:** Die Rückfahrt zählt als **eine** Fahrt, mit der
+  niedrigsten Temperatur, der Regensumme, der höchsten Regenwahrscheinlichkeit und
+  Böe, dem Wind im Mittel nach Dauer und der schlechteren Ampel beider Teile.
+  Windlage und Teilstrecken kommen vom kälteren Teil.
+- **Zwischenziel noch nicht geladen** (gerade angelegt, ohne Netz): Die Karten
+  sagen es, die Hinfahrt hat ihr Wetter. Eintragen geht trotzdem; das Wetter der
+  Rückfahrt ergänzt ab dem nächsten Tag „Wetter nachtragen“.
+- **Später geänderte Vorlage:** Gespeicherte Einträge bleiben, wie sie sind.
+  Ortsnamen zeigt die Eintragsansicht nur, solange die Strecke noch passt, sonst
+  Kurs und Länge. „Wetter nachtragen“ lässt eine Rückfahrt über ein inzwischen
+  geändertes Zwischenziel unverändert und sagt es.
 
 ### Wetter
 
@@ -1653,7 +1723,10 @@ prüfen“ vergleicht sie mit dem Inhalt der Datei.
 Text zur Anzeige, `lat` (−90 bis 90) und `lon` (−180 bis 180) sind Grad und
 werden beim Einlesen auf 4 Nachkommastellen gerundet (ca. 10 m; bis Version 4: 2,
 Version 5 und 6: 3). Beim weiteren Ort kommt `"aktiv": true` oder `false` dazu.
-Wegpunkte sind Orte ohne `aktiv`.
+Wegpunkte sind Orte ohne `aktiv`, ab Version 17 mit `id` (Text, eindeutig; fehlt
+sie, vergibt die App `"wp1"` …). Daran hängt die Zuordnung in
+`vorlagen[].zwischenziel.wegpunkte`; die Kennung eines gelöschten Wegpunkts wird
+nicht wieder vergeben.
 
 **Fahrzeit:**
 
@@ -1744,11 +1817,11 @@ Regenjacke ab 40 %, Regenhose ab 60 %. (Bis Version 4: `kurz` ab 18, `duenn` ab
 | `name` | Text | ja | Name der Strecke |
 | `km` | Zahl | ja | Gesamt-km für den Tag |
 | `arbeitsweg` | `true`/`false` | nein | Strecke zur Arbeit (ab Version 3); wird beim Erfassen in den Eintrag übernommen |
-| `zeiten` | Objekt | nein | Ab Version 16: Zeiten für das Wetter, `{ "hinfahrt": …, "rueckfahrt": … }`; je Fahrt `null` (wie Arbeit, Standard) oder eine Liste mit genau einem Teil `{ "abfahrt": "HH:MM", "dauer": Minuten }` (5 bis 240, Ende vor Mitternacht). Ohne `arbeitsweg` werden sie beim Einlesen auf `null` gesetzt; bei der ersten Vorlage mit Arbeitsweg gelten sie nicht |
+| `zeiten` | Objekt | nein | Ab Version 16: Zeiten für das Wetter, `{ "hinfahrt": …, "rueckfahrt": … }`; je Fahrt `null` (wie Arbeit, Standard) oder eine Liste mit einem Teil `{ "abfahrt": "HH:MM", "dauer": Minuten }` (5 bis 240, Ende vor Mitternacht); die Rückfahrt ab Version 17 auch mit zwei Teilen (mit Unterbrechung), Teil 1 endet spätestens mit Beginn von Teil 2. Ohne `arbeitsweg` werden sie beim Einlesen auf `null` gesetzt; bei der ersten Vorlage mit Arbeitsweg gelten sie nicht |
+| `zwischenziel` | Objekt oder `null` | nein | Ab Version 17: Ort des Termins bei einer Rückfahrt mit zwei Teilen, `{ "name", "lat", "lon", "wegpunkte" }`; `wegpunkte` ordnet der `id` eines Wegpunkts `"vor"`, `"nach"` (dem Termin) oder `"nicht"` zu, ohne Angabe gilt `"nach"`, unbekannte Kennungen bleiben ohne Wirkung. Standard `null`. Ohne zwei Teile ist es kein Fehler, es wird nur nicht verwendet |
 
 Ob Hin- und Rückfahrt zueinander passen, hängt auch von den Einstellungen ab und
-ist kein Fehler der Datei (dann gelten die Zeiten von Arbeit). Die Liste je Fahrt
-lässt Platz für eine spätere Unterbrechung in mehrere Teile.
+ist kein Fehler der Datei (dann gelten die Zeiten von Arbeit).
 
 ### `eintraege[]`
 
@@ -1826,6 +1899,34 @@ Fahrt außerdem `kleidung`, `empfehlung`, `regenkleidung`, `grundlage` und
 `empfohlenAm`; neu sind dann nur die Wetterwerte, die Werte „beim Fahren“,
 `geschwindigkeit` und Zeitfenster und Abfahrt.
 
+**Rückfahrt mit Unterbrechung** (ab Version 17): Bei `rueck` steht
+`unterbrechung`, sonst `null` (Standard; bei `hin` gibt es das Feld nicht).
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `zwischenziel` | `true`/`false` | ob die Strecke über ein Zwischenziel führte (Ortsnamen und Koordinaten speichert der Eintrag nicht) |
+| `massgeblich` | Objekt | `{ "stufe": [2], "regen": [2] }`: Nummern der Teile, nach denen sich Stufe und Regenzeug richteten (`[1, 2]` = beide, `[]` = keine Angabe) |
+| `teile` | Liste | genau zwei Teile mit den Wetterwerten, den Werten „beim Fahren“, `geschwindigkeit`, `von`, `bis` (beide Pflicht), `abfahrt` und `geplanteAbfahrt` wie oben |
+
+Kleidung, Empfehlung und Rückmeldung stehen nur an `rueck` selbst. Die Werte dort
+sind aus den Teilen abgeleitet (Temperaturen: niedrigste, Niederschlag: Summe,
+Regenwahrscheinlichkeit und Böen: höchste, Wind: Mittel nach Dauer, Ampel:
+schlechtere, Windlage und Teilstrecken: kälterer Teil, `von` von Teil 1, `bis` von
+Teil 2). Passen sie nicht zu den Teilen, ist das **kein Fehler**: Die Daten bleiben
+unverändert, Anzeige und Statistik richten sich nach den Teilen. Gekürztes Beispiel
+(je Teil fehlen hier die Werte „beim Fahren“):
+
+```json
+"rueck": { "temperatur": 1, "gefuehlt": -3, "niederschlag": 1.2, "regenWahrscheinlichkeit": 80, "wind": 14,
+  "boeen": 42, "ampel": "gelb", "kleidung": "stufe4", "regenkleidung": true, "rueckmeldung": "passte",
+  "von": "16:00", "bis": "18:10", "abfahrt": "16:00", "geplanteAbfahrt": null,
+  "unterbrechung": { "zwischenziel": true, "massgeblich": { "stufe": [2], "regen": [2] }, "teile": [
+    { "temperatur": 9, "gefuehlt": 6, "niederschlag": 0, "regenWahrscheinlichkeit": 10, "wind": 12, "boeen": 24,
+      "ampel": "gruen", "von": "16:00", "bis": "16:40", "abfahrt": "16:00", "geplanteAbfahrt": null },
+    { "temperatur": 1, "gefuehlt": -3, "niederschlag": 1.2, "regenWahrscheinlichkeit": 80, "wind": 16, "boeen": 42,
+      "ampel": "gelb", "von": "17:30", "bis": "18:10", "abfahrt": "17:30", "geplanteAbfahrt": null }] } }
+```
+
 ### `abwesenheiten[]` (ab Version 14)
 
 Zeiträume ohne Fahrt (Urlaub, Dienstreise, krank …), nach dem Beginn sortiert.
@@ -1857,8 +1958,8 @@ Was an einem Datum geplant ist, nach Datum sortiert, je Datum höchstens ein Pla
 | `datum` | Datum | ja | Tag, für den der Plan gilt; doppelt wird abgelehnt |
 | `art` | `"arbeit"`, `"vorlage"` oder `"andere"` | ja | `"arbeit"` speichert die App nur mit verschobener Abfahrt |
 | `vorlageId` | Text oder `null` | bei `"vorlage"` | `id` der geplanten Vorlage. Eine unbekannte ist kein Fehler: Dann gilt Arbeit |
-| `zeiten` | Objekt oder `null` | bei `"andere"` | wie bei den Vorlagen, für beide Fahrten je ein Teil |
-| `verschoben` | Objekt | nein | `{ "hinfahrt": …, "rueckfahrt": … }`: verschobene Abfahrt als Uhrzeit oder `null` (wie geplant). Passt sie nicht zu den Zeiten, bleibt sie gespeichert, gilt aber nicht |
+| `zeiten` | Objekt oder `null` | bei `"andere"` | wie bei den Vorlagen, für beide Fahrten je ein Teil, für die Rückfahrt ab Version 17 auch zwei (ohne Ort) |
+| `verschoben` | Objekt | nein | `{ "hinfahrt": …, "rueckfahrt": …, "rueckfahrt2": … }`: verschobene Abfahrt als Uhrzeit oder `null` (wie geplant); `rueckfahrt` ist bei zwei Teilen Teil 1, `rueckfahrt2` (ab Version 17) Teil 2. Passt sie nicht zu den Zeiten, bleibt sie gespeichert, gilt aber nicht |
 
 ### `wartungsarten[]`
 
@@ -1940,8 +2041,8 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
 
 ```json
 {
-  "version": 16,
-  "kurzinfo": { "zeitpunkt": "2025-03-01T18:00:00.000Z", "appVersion": "6b", "eintraege": 4,
+  "version": 17,
+  "kurzinfo": { "zeitpunkt": "2025-03-01T18:00:00.000Z", "appVersion": "6c", "eintraege": 4,
                 "kmSumme": 98, "kmStand": 198, "wartungen": 1, "maengel": 2 },
   "fahrrad": { "name": "Mein Rad", "startdatum": "2025-01-01", "startKm": 100,
                "rahmennummer": "AB 12345", "beschreibung": "Blau, 28 Zoll" },
@@ -1955,7 +2056,7 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
       "wohnort": { "name": "Musterdorf", "lat": 51.0004, "lon": 10.0012 },
       "arbeitsort": { "name": "Beispielstadt", "lat": 51.1, "lon": 10.2 },
       "weitererOrt": { "name": "Ferienort", "lat": 54.0, "lon": 9.0, "aktiv": false },
-      "wegpunkte": [{ "name": "Brücke", "lat": 51.0305, "lon": 10.0705 }, { "name": "Ortsmitte", "lat": 51.06, "lon": 10.13 }],
+      "wegpunkte": [{ "id": "wp1", "name": "Brücke", "lat": 51.0305, "lon": 10.0705 }, { "id": "wp2", "name": "Ortsmitte", "lat": 51.06, "lon": 10.13 }],
       "windTeilstrecken": [true, false, true],
       "hinfahrt": { "von": "06:00", "bis": "07:00", "abfahrtAn": true, "abfahrt": "06:00", "dauer": 60 },
       "rueckfahrt": { "von": "16:00", "bis": "17:00", "abfahrtAn": false, "abfahrt": "16:00", "dauer": 60 },
@@ -1993,7 +2094,8 @@ noch keine Felder `typ`, `bauteil` und `zuordnung`.
   "vorlagen": [
     { "name": "Arbeit hin und zurück", "km": 10, "arbeitsweg": true },
     { "id": "v-termin", "name": "Arbeit + Termin", "km": 12, "arbeitsweg": true,
-      "zeiten": { "hinfahrt": null, "rueckfahrt": [{ "abfahrt": "17:30", "dauer": 60 }] } },
+      "zeiten": { "hinfahrt": null, "rueckfahrt": [{ "abfahrt": "16:00", "dauer": 40 }, { "abfahrt": "17:30", "dauer": 40 }] },
+      "zwischenziel": { "name": "Terminort", "lat": 51.09, "lon": 10.12, "wegpunkte": { "wp1": "nach", "wp2": "vor" } } },
     { "name": "Einkauf", "km": 3.5, "arbeitsweg": false }
   ],
   "eintraege": [
@@ -2238,8 +2340,14 @@ damit nichts verloren geht.
   werden beim nächsten Speichern als Version 16 abgelegt. Eine in 6a verschobene
   Abfahrt von heute übernimmt der erste Start in den Tagesplan (dann wird sofort
   gespeichert).
-- Daten aus Version 1 bis 14 werden in einem Schritt über die
-  Zwischenversionen auf Version 16 gebracht.
+- **Version 16 → 17** (Release 6c): Jede Vorlage bekommt `zwischenziel: null`,
+  jeder Tagesplan `verschoben.rueckfahrt2: null`, jede gespeicherte Rückfahrt
+  `unterbrechung: null` und jeder Wegpunkt eine `id` (`"wp1"` …). Alles andere
+  bleibt unverändert, auch verschobene Abfahrten für heute und den nächsten
+  Fahrtag. Die umgewandelten Daten werden beim nächsten Speichern als Version 17
+  abgelegt.
+- Daten aus Version 1 bis 15 werden in einem Schritt über die
+  Zwischenversionen auf Version 17 gebracht.
 
 **App-Versionen:** Die Zahl `version` oben gilt für die Daten. Die App selbst
 zählt ab Release 5c so: fortlaufende Buchstaben für jedes Release (5c, 5d …)
@@ -2324,6 +2432,13 @@ Fahrtag ändern, Vorauswahl und „geplant“ beim Eintragen. Verschobene Abfahr
 stehen jetzt in den Daten statt nur auf dem Gerät. Bei der Zählung der
 Rückmeldungen ab der letzten Änderung einer Stufe zählt das gespeicherte Ende der
 Fahrt; Fahrten ohne gespeichertes Ende zählen wie bisher.
+
+**Release 6c** (Datenversion 17, Umwandlung 16 → 17): Rückfahrt mit Unterbrechung
+(N9) – zwei Teile mit Aufenthalt an der Vorlage und bei „Andere“, freiwilliges
+Zwischenziel mit Zuordnung der Wegpunkte, Wetter und Abfahrt je Teil, gemeinsame
+Kleidung und Rückmeldung. Das Vorlagenformular ist eine eigene Seite. Das geladene
+Wetter findet seine Orte jetzt über die Koordinaten statt über die Position: Nach
+dem Umsortieren oder Löschen eines Wegpunkts bleibt es deshalb sichtbar.
 
 ## Tests
 
@@ -2699,6 +2814,20 @@ Fahrt; Fahrten ohne gespeichertes Ende zählen wie bisher.
   Fahrzeiten, „Andere“ mit Grenzen, Vorlagenformular, Eintragen vor und nach
   Fahrtbeginn mit und ohne Verschiebung, Zählung der Rückmeldungen, Übernahme der
   Verschiebung von heute aus 6a, 375 pt, Tippflächen, VoiceOver.
+- Release 6c, ohne Unterbrechung wie in 6b: Reiter Wetter, Übersicht,
+  Eintragsansicht und das Wetter für einen Eintrag in 20 Szenarien mit Tagesplan,
+  verschobener Abfahrt und Wegpunkten gegen `tests/ausgabe-6b.json` (erzeugt mit
+  `node tests/ausgabe-6b-erzeugen.js` aus dem Git-Stand von 6b).
+- Release 6c, Datenversion 17: die Umwandlung 16 → 17 mit `tests/daten-v16.json`
+  und aus allen älteren Testdateien, fehlerhafte Dateien, je Fall ein Neustart mit
+  nicht passenden abgeleiteten Werten bzw. Zwischenziel ohne zwei Teile.
+- Release 6c, Rückfahrt mit Unterbrechung (N9): Orte über den gerundeten Schlüssel
+  (auch gerundet gleiche), Strecke je Teil, Wegpunkte umsortieren und löschen,
+  Teil 1 bzw. Teil 2 kalt und nass, Warnungen je Teil, Kachel, „vorbei“ und
+  Aufenthalt, Verschieben je Teil mit Grenzen, „Andere“, Eintragen nach Plan und
+  abweichend, „Neu berechnen“, geänderte und gelöschte Vorlage, Rückmeldung und
+  Statistik zählen einmal, Zwischenziel nicht geladen, „Wetter nachtragen“,
+  Vorlagenformular, 375 pt, Tippflächen, Kontrast, Zeitumstellung.
 
 Die Tests zur Ansicht „Jetzt“ und zum aktuellen Standort für das Wetter (oben
 unter 4d, 4e, 5c und 5d genannt) sind mit 5e entfallen.
@@ -2765,7 +2894,8 @@ Fahrtag mit einer Datei aus 5d („aktueller Standort“ gewählt, heute kein
 Fahrtag) mit und ohne Netz, ohne jede Standortabfrage (die Erlaubnis ist
 erteilt, jede Abfrage würde gezählt), die Übernahme einer in 6a verschobenen
 Abfahrt von heute und das Löschen einer von gestern beim Start (die Wetterdienste
-antworten dabei mit den Aufzeichnungen aus `tests/`). Dabei prüft
+antworten dabei mit den Aufzeichnungen aus `tests/`), seit 6c das Update von 6b
+(aus dem Commit `2aefb00`) mit Tagesplänen und dem von 6b gespeicherten Wetter. Dabei prüft
 er jedes Mal, dass die Daten im `localStorage` unverändert bleiben, und lässt
 die Testseite unter dem aktiven Service Worker laufen. Er arbeitet mit einer Kopie der App und einem
 eigenen Webserver, der sich wie GitHub Pages verhält. Aufruf (benötigt
@@ -2799,11 +2929,12 @@ fester Reihenfolge; Code, der schon beim Laden läuft, steht nur in
 | `js/abwesenheit.js` | Abwesenheit (seit 5g): Tage im Zeitraum, Einträge gehen vor, Hinweis „Urlaub bis …“, Abschnitt „Abwesenheiten“ in Fahrten → Einträge, Formular (Überschneidung), Löschen, abwesende Fahrtage für die Statistik |
 | `js/fahrtag.js` | Fahrtag (seit 5e): Fahrtag oder nicht (`istFahrtag`: Wochentag oder zusätzlich, seit 6a), zusätzliche Fahrtage (Angebote, Hinzufügen, Zurücknehmen), nächster Fahrtag („vorläufig“, Vorlauf, außerhalb der Vorhersage, „Keine Fahrt“, seit 5g Abwesenheit), Auswahl im Reiter Wetter (Heute \| Nächster \| Ort, 2-Stunden-Regel), verschobene Abfahrt (Zeitfenster, Grenzen, Abweichung als Text) |
 | `js/tagesplan.js` | Tagesplan (seit 6b): Zeiten je Vorlage, Plan je Datum, zentrale Funktion `fahrtZeitenAm` für die Zeiten eines Tages, Übernahme der Verschiebung aus 6a, Auswahl „Geplant:“ mit „Andere“ und Hinweisen |
+| `js/unterbrechung.js` | Rückfahrt mit Unterbrechung (seit 6c): Zeitfenster der ganzen Rückfahrt, Strecke je Teil mit Zwischenziel und Zuordnung der Wegpunkte, gemeinsame Werte und gemeinsame Empfehlung beider Teile |
 | `js/gefuehlt.js` | Gefühlt beim Fahren: Formel wie Open-Meteo, Luftstrom am Körper, Wind auf Körperhöhe, Fahrgeschwindigkeit, Rechnung je Fahrt (Teilstrecken, kältester Schritt, ohne Richtung), Windlage, Plausibilität |
 | `js/orte.js` | Ortseingabe: Koordinaten und Kartenlinks lesen, Ortssuche beim Tippen (Verzögerung, Abbruch, Umlaute), zuletzt gewählte Orte, Namensvorschlag über die Gemeinde des DWD |
 | `js/wetter-ansicht.js` | Reiter Wetter (Umschalter, eingeklappte vorbeigegangene Fahrten, „Abfahrt … ändern …“ als Fenster von unten mit vier Tasten, Neuberechnung des Eintrags, Weg zum gespeicherten Wetter, Zeitleiste mit Achse, Balken und Antippen eines Felds) und Kachel (mit Windpfeilen, Sonnenzeile und „im Stehen · beim Fahren“), Wetter-Einstellungen (Zeilen der Hauptseite, Seiten „Orte und Strecke“ mit dem Formular eines Orts, „Kleidung“ mit Umschalter, Fahrgeschwindigkeit, Plausibilität im Testmodus, Stufe, Regenzusatz und „Änderungen“, „Ampel-Grenzen“, Fahrzeiten), Rückmeldung nach der Fahrt (seit 5g je Körperbereich mit „Alles passte“, Gesamturteil und Kommentar), Änderungsprotokoll, Zählung ab der letzten Änderung, Hinweise zur Stufe und je Bereich, Übersicht „Wo“ je Stufe und letzte Kommentare |
 | `js/uebersicht.js` | Reiter Übersicht, Eintragsliste (für Fahrten → Einträge), Eintragsansicht (seit 5i jede gespeicherte Fahrt wie die Fahrt-Karte), Eintragsformular, Kilometerstand für ein Datum |
-| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen (seit 6b mit Zeiten), Fahrtage, Bedienung (Anzeigedauer von „Rückgängig“) |
+| `js/einstellungen.js` | Reiter Einstellungen: Hauptseite, Unterseiten (`EINSTELLUNGEN_SEITEN`), Fahrrad, Vorlagen (seit 6b mit Zeiten, seit 6c Formular als Seite mit Unterbrechung und Zwischenziel), Fahrtage, Bedienung (Anzeigedauer von „Rückgängig“) |
 | `js/sicherung.js` | Datensicherung: Export, Prüfung vor dem Teilen, Vergleich mit einer Sicherung, Import |
 | `js/oberflaeche.js` | Bausteine der Oberfläche: Fenster, Rückfrage, Meldung, Rückgängig; `zeichnen()`, Reiter, Unterseiten, Umschalter, Wege zu den Einstellungen, Verankern der Reiterleiste |
 | `js/bedienung.js` | Zuordnung der Klicks und Eingaben (`data-action`, `data-change`, `data-input`, `data-enter`) zu den Funktionen |

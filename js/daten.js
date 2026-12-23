@@ -339,11 +339,27 @@ const MIGRATIONEN = {
     if (Array.isArray(alt.vorlagen)) d.vorlagen = alt.vorlagen.map(v => istObjekt(v) ? Object.assign({ zeiten: zeitenWieArbeit() }, v) : v);
     if (d.tagesplaene === undefined) d.tagesplaene = [];
     return d;
+  },
+  // Version 16 → 17 (Release 6c): Rückfahrt mit Unterbrechung (N9). Es gibt noch
+  // keine; dazu kommen nur leere Felder (Zwischenziel der Vorlage, verschobene
+  // Abfahrt von Teil 2, Unterbrechung der gespeicherten Rückfahrt) und eine feste
+  // Kennung je Wegpunkt (wp1 … nach der Position), auf die sich Zwischenziele beziehen.
+  16: alt => {
+    const d = Object.assign({}, alt, { version: 17 }), w = istObjekt(alt.einstellungen) ? alt.einstellungen.wetter : null;
+    if (istObjekt(w) && Array.isArray(w.wegpunkte)) d.einstellungen = Object.assign({}, alt.einstellungen, { wetter: Object.assign({}, w, {
+      wegpunkte: w.wegpunkte.map((o, i) => istObjekt(o) ? Object.assign({ id: "wp" + (i + 1) }, o) : o) }) });
+    if (Array.isArray(alt.vorlagen)) d.vorlagen = felderErgaenzen(alt.vorlagen, { zwischenziel: null });
+    if (Array.isArray(alt.tagesplaene)) d.tagesplaene = alt.tagesplaene.map(p => istObjekt(p) && istObjekt(p.verschoben)
+      ? Object.assign({}, p, { verschoben: Object.assign({ rueckfahrt2: null }, p.verschoben) }) : p);
+    if (Array.isArray(alt.eintraege)) d.eintraege = alt.eintraege.map(e => istObjekt(e) && istObjekt(e.wetter) && istObjekt(e.wetter.rueck)
+      ? Object.assign({}, e, { wetter: Object.assign({}, e.wetter, { rueck: Object.assign({ unterbrechung: null }, e.wetter.rueck) }) }) : e);
+    return d;
   }
 };
 
 // Zeiten einer Vorlage ab Version 16: je Fahrt null („wie Arbeit“) oder eine Liste
-// von Teilen { abfahrt, dauer } (in 6b immer genau einer)
+// von Teilen { abfahrt, dauer }: ein Teil, bei der Rückfahrt mit Unterbrechung (ab
+// Version 17) zwei
 function zeitenWieArbeit() { return { hinfahrt: null, rueckfahrt: null }; }
 
 // Bereiche der Rückmeldung ab Version 14: aus der Liste von Version 13 ein Objekt mit
@@ -587,6 +603,14 @@ function migrieren(roh) {
 const istObjekt = v => !!v && typeof v === "object" && !Array.isArray(v);
 const istEndlich = v => typeof v === "number" && Number.isFinite(v);
 
+// Prüft einen Ort { name, lat, lon } und gibt eine bereinigte Kopie zurück
+function ortPruefen(o, wo, fehler) {
+  if (!istObjekt(o)) fehler(wo + ": muss ein Objekt oder null sein.");
+  if (typeof o.name !== "string" || !o.name.trim()) fehler(wo + ": Name fehlt.");
+  if (!(istEndlich(o.lat) && Math.abs(o.lat) <= 90)) fehler(wo + ": lat muss eine Zahl von -90 bis 90 sein.");
+  if (!(istEndlich(o.lon) && Math.abs(o.lon) <= 180)) fehler(wo + ": lon muss eine Zahl von -180 bis 180 sein.");
+  return { name: o.name.trim(), lat: koordinateSpeichern(o.lat), lon: koordinateSpeichern(o.lon) };
+}
 // Prüft die Wetter-Einstellungen (ab Version 4) und gibt eine bereinigte Kopie
 // zurück. Fehlende Teile bekommen die Standardwerte; Koordinaten werden auf 4
 // Nachkommastellen gerundet.
@@ -595,13 +619,7 @@ function wetterPruefen(w, fehler) {
   if (w === undefined || w === null) return std;
   if (!istObjekt(w)) fehler("Einstellungen: „wetter“ muss ein Objekt sein.");
 
-  const ortLesen = (o, wo) => {
-    if (!istObjekt(o)) fehler(wo + ": muss ein Objekt oder null sein.");
-    if (typeof o.name !== "string" || !o.name.trim()) fehler(wo + ": Name fehlt.");
-    if (!(istEndlich(o.lat) && Math.abs(o.lat) <= 90)) fehler(wo + ": lat muss eine Zahl von -90 bis 90 sein.");
-    if (!(istEndlich(o.lon) && Math.abs(o.lon) <= 180)) fehler(wo + ": lon muss eine Zahl von -180 bis 180 sein.");
-    return { name: o.name.trim(), lat: koordinateSpeichern(o.lat), lon: koordinateSpeichern(o.lon) };
-  };
+  const ortLesen = (o, wo) => ortPruefen(o, wo, fehler);
   const ort = (feld, name) => {
     const o = w[feld], wo = "Wetter, " + name;
     if (o === undefined || o === null) return null;
@@ -618,7 +636,16 @@ function wetterPruefen(w, fehler) {
   if (w.wegpunkte !== undefined && w.wegpunkte !== null) {
     if (!Array.isArray(w.wegpunkte)) fehler("Wetter: „wegpunkte“ muss eine Liste sein.");
     if (w.wegpunkte.length > MAX_WEGPUNKTE) fehler("Wetter: Es sind höchstens " + MAX_WEGPUNKTE + " Wegpunkte möglich.");
-    wegpunkte = w.wegpunkte.map((o, i) => ortLesen(o, "Wetter, Wegpunkt " + (i + 1)));
+    // Ab Version 17 mit fester Kennung: Zwischenziele der Vorlagen ordnen die Wegpunkte darüber zu
+    const ids = new Set();
+    wegpunkte = w.wegpunkte.map((o, i) => {
+      const wo = "Wetter, Wegpunkt " + (i + 1), ort = ortLesen(o, wo);
+      if (o.id !== undefined && o.id !== null && (typeof o.id !== "string" || !o.id)) fehler(wo + ": id muss ein Text sein.");
+      const id = o.id || neueId();
+      if (ids.has(id)) fehler(wo + ": id „" + id + "“ kommt doppelt vor.");
+      ids.add(id);
+      return Object.assign({ id }, ort);
+    });
   }
   let windTeilstrecken = wegpunkte.map(() => true).concat(true);
   if (w.windTeilstrecken !== undefined && w.windTeilstrecken !== null) {
@@ -795,7 +822,10 @@ function eintragWetterPruefen(ew, wo, fehler) {
   if (!istObjekt(ew)) fehler(wo + ": muss ein Objekt oder null sein.");
   if (ew.quelle !== "vorhersage" && ew.quelle !== "rueckblick") fehler(wo + ": quelle muss „vorhersage“ oder „rueckblick“ sein.");
   if (typeof ew.stand !== "string" || isNaN(Date.parse(ew.stand))) fehler(wo + ": stand muss ein Zeitpunkt sein (ISO 8601).");
-  const fahrt = (f, name) => {
+  // "mitTeilen": Rückfahrt mit Unterbrechung. Ihre gemeinsamen Werte sind aus den
+  // Teilen abgeleitet: Geprüft wird nur das Format, nie, ob sie zueinander oder zu
+  // den Teilen passen (die Anzeige richtet sich nach den Teilen, siehe js/unterbrechung.js)
+  const fahrt = (f, name, mitTeilen = false) => {
     if (f === undefined || f === null) return null;
     const wn = wo + ", " + name;
     if (!istObjekt(f)) fehler(wn + ": muss ein Objekt oder null sein.");
@@ -822,7 +852,7 @@ function eintragWetterPruefen(ew, wo, fehler) {
     const grundlage = opt("grundlage", v => GRUNDLAGEN.includes(v), "„fahrt“ oder „gefuehlt“");
     const empfohlenAm = opt("empfohlenAm", v => typeof v === "string" && !isNaN(Date.parse(v)), "ein Zeitpunkt (ISO 8601)");
     const anteil = v => istEndlich(v) && v >= 0 && v <= 1;
-    let windAnteil = opt("windAnteil", v => istObjekt(v) && ["gegen", "seite", "ruecken"].every(k => anteil(v[k])) && Math.abs(v.gegen + v.seite + v.ruecken - 1) <= 0.02,
+    let windAnteil = opt("windAnteil", v => istObjekt(v) && ["gegen", "seite", "ruecken"].every(k => anteil(v[k])) && (mitTeilen || Math.abs(v.gegen + v.seite + v.ruecken - 1) <= 0.02),
       "ein Objekt { gegen, seite, ruecken } mit Anteilen von 0 bis 1 (zusammen 1)");
     if (windAnteil) windAnteil = { gegen: windAnteil.gegen, seite: windAnteil.seite, ruecken: windAnteil.ruecken };
     let teilstrecken = opt("teilstrecken", Array.isArray, "eine Liste");
@@ -839,11 +869,11 @@ function eintragWetterPruefen(ew, wo, fehler) {
     });
     // Ab Version 12: Zeitfenster der Fahrt, tatsächliche Abfahrt und bei „Abfahrt heute ändern“ (bis 5h „Heute später los“) die geplante (fehlend = null)
     const von = opt("von", istUhrzeit, "eine Uhrzeit im Format HH:MM"), bis = opt("bis", istUhrzeit, "eine Uhrzeit im Format HH:MM");
-    if ((von === null) !== (bis === null)) fehler(wn + ": von und bis gibt es nur zusammen (beide null vor 5e).");
-    if (von !== null && !(von < bis)) fehler(wn + ": „von“ muss vor „bis“ liegen.");
+    if (!mitTeilen && (von === null) !== (bis === null)) fehler(wn + ": von und bis gibt es nur zusammen (beide null vor 5e).");
+    if (!mitTeilen && von !== null && !(von < bis)) fehler(wn + ": „von“ muss vor „bis“ liegen.");
     const abfahrt = opt("abfahrt", istUhrzeit, "eine Uhrzeit im Format HH:MM");
     const geplanteAbfahrt = opt("geplanteAbfahrt", istUhrzeit, "eine Uhrzeit im Format HH:MM");
-    if (geplanteAbfahrt !== null && abfahrt === null) fehler(wn + ": geplanteAbfahrt gibt es nur zusammen mit abfahrt.");
+    if (!mitTeilen && geplanteAbfahrt !== null && abfahrt === null) fehler(wn + ": geplanteAbfahrt gibt es nur zusammen mit abfahrt.");
     // Ab Version 14: Rückmeldung je Körperbereich { bereich: "passte" | "zu-kalt" | "zu-warm" }
     // (fehlender Bereich = keine Angabe). Mit Angaben muss das Urteil dazu passen;
     // ohne (Rückmeldungen vor 5g) gibt es kein „gemischt“. Kommentar bei jedem Urteil.
@@ -866,28 +896,75 @@ function eintragWetterPruefen(ew, wo, fehler) {
       beimFahren, luftfeuchte, windRichtung, windAnteil, teilstrecken, geschwindigkeit, grundlage, empfohlenAm, von, bis, abfahrt, geplanteAbfahrt,
       rueckmeldungBereiche: Object.fromEntries(BEREICH_SCHLUESSEL.filter(b => rb[b]).map(b => [b, rb[b]])), rueckmeldungKommentar: rk };
   };
-  return { quelle: ew.quelle, stand: ew.stand, hin: fahrt(ew.hin, "hin"), rueck: fahrt(ew.rueck, "rueck") };
+  // Ab Version 17: Unterbrechung der Rückfahrt { zwischenziel, massgeblich, teile }
+  // mit den Wetterwerten und Zeiten je Teil (WETTERWERTE_FAHRT)
+  const unterbrechungLesen = (u, wu) => {
+    if (!istObjekt(u)) fehler(wu + ": muss ein Objekt oder null sein.");
+    if (typeof (u.zwischenziel ?? false) !== "boolean") fehler(wu + ": zwischenziel muss true oder false sein.");
+    if (!Array.isArray(u.teile) || u.teile.length !== 2) fehler(wu + ": teile muss eine Liste mit genau zwei Teilen sein.");
+    const m = u.massgeblich ?? {};
+    const nummern = k => {
+      const l = (istObjekt(m) ? m[k] : m) ?? [];
+      if (!Array.isArray(l) || l.some(n => n !== 1 && n !== 2)) fehler(wu + ": massgeblich muss ein Objekt { stufe, regen } mit Listen der Teile (1, 2) sein.");
+      return [...l];
+    };
+    const teile = u.teile.map((t, i) => {
+      const wt = "rueck, Teil " + (i + 1);
+      if (!istObjekt(t)) fehler(wo + ", " + wt + ": ist kein Objekt.");
+      const f = fahrt(t, wt);
+      if (f.von === null) fehler(wo + ", " + wt + ": von und bis fehlen.");
+      return Object.fromEntries(WETTERWERTE_FAHRT.map(k => [k, f[k]]));
+    });
+    return { zwischenziel: u.zwischenziel === true, massgeblich: { stufe: nummern("stufe"), regen: nummern("regen") }, teile };
+  };
+  if (istObjekt(ew.hin) && (ew.hin.unterbrechung ?? null) !== null) fehler(wo + ", hin: Eine Unterbrechung gibt es nur auf der Rückfahrt.");
+  const hin = fahrt(ew.hin, "hin");
+  const u = istObjekt(ew.rueck) ? ew.rueck.unterbrechung ?? null : null, rueck = fahrt(ew.rueck, "rueck", u !== null);
+  if (rueck) rueck.unterbrechung = u === null ? null : unterbrechungLesen(u, wo + ", rueck, unterbrechung");
+  return { quelle: ew.quelle, stand: ew.stand, hin, rueck };
 }
 
-// Eigene Zeit einer Fahrt (ab Version 16, Vorlage oder Tagesplan): eine Liste mit
-// genau einem Teil { abfahrt, dauer }, Ende vor Mitternacht; null = wie Arbeit.
-// Ob Hin- und Rückfahrt zueinander passen, hängt von anderen Angaben ab und ist
-// deshalb nie ein Fehler der Daten (dann gilt Arbeit, siehe js/tagesplan.js).
-function eigeneZeitPruefen(teile, wo, fehler) {
+// Eigene Zeit einer Fahrt (ab Version 16, Vorlage oder Tagesplan): eine Liste von
+// Teilen { abfahrt, dauer }, Ende vor Mitternacht; null = wie Arbeit. Die Rückfahrt
+// darf (ab Version 17) aus zwei Teilen bestehen, Teil 1 endet spätestens mit Beginn
+// von Teil 2. Ob Hin- und Rückfahrt zueinander passen, hängt von anderen Angaben ab
+// und ist deshalb nie ein Fehler der Daten (dann gilt Arbeit, siehe js/tagesplan.js).
+function eigeneZeitPruefen(teile, wo, fehler, hoechstens = 1) {
   if (teile === undefined || teile === null) return null;
-  if (!Array.isArray(teile) || teile.length !== 1) fehler(wo + ": muss null (wie Arbeit) oder eine Liste mit genau einem Teil { abfahrt, dauer } sein.");
-  const t = teile[0];
-  if (!istObjekt(t) || !istUhrzeit(t.abfahrt)) fehler(wo + ": abfahrt muss eine Uhrzeit im Format HH:MM sein.");
-  if (!(Number.isInteger(t.dauer) && t.dauer >= FAHRTDAUER_MIN && t.dauer <= FAHRTDAUER_MAX)) {
-    fehler(wo + ": dauer muss eine ganze Zahl von " + FAHRTDAUER_MIN + " bis " + FAHRTDAUER_MAX + " (Minuten) sein.");
+  if (!Array.isArray(teile) || teile.length < 1 || teile.length > hoechstens) {
+    fehler(wo + ": muss null (wie Arbeit) oder eine Liste mit " + (hoechstens === 1 ? "genau einem Teil" : "einem oder zwei Teilen") + " { abfahrt, dauer } sein.");
   }
-  if (minutenAus(t.abfahrt) + t.dauer >= 24 * 60) fehler(wo + ": Die Fahrt muss vor Mitternacht enden.");
-  return [{ abfahrt: t.abfahrt, dauer: t.dauer }];
+  const erg = teile.map((t, i) => {
+    const wt = wo + (teile.length > 1 ? " Teil " + (i + 1) : "");
+    if (!istObjekt(t) || !istUhrzeit(t.abfahrt)) fehler(wt + ": abfahrt muss eine Uhrzeit im Format HH:MM sein.");
+    if (!(Number.isInteger(t.dauer) && t.dauer >= FAHRTDAUER_MIN && t.dauer <= FAHRTDAUER_MAX)) {
+      fehler(wt + ": dauer muss eine ganze Zahl von " + FAHRTDAUER_MIN + " bis " + FAHRTDAUER_MAX + " (Minuten) sein.");
+    }
+    if (minutenAus(t.abfahrt) + t.dauer >= 24 * 60) fehler(wt + ": Die Fahrt muss vor Mitternacht enden.");
+    return { abfahrt: t.abfahrt, dauer: t.dauer };
+  });
+  if (erg.length > 1 && teileKonflikt(erg)) fehler(wo + ": " + teileKonflikt(erg));
+  return erg;
+}
+// Teil 1 der Rückfahrt endet spätestens mit Beginn von Teil 2: Fehlertext oder null
+function teileKonflikt([t1, t2]) {
+  const ende = minutenAus(t1.abfahrt) + t1.dauer;
+  return ende > minutenAus(t2.abfahrt) ? "Teil 1 (bis " + uhrzeitAus(ende) + ") muss spätestens mit Beginn von Teil 2 (" + t2.abfahrt + ") enden." : null;
 }
 function zeitenPruefen(z, wo, fehler) {
   if (z === undefined || z === null) return zeitenWieArbeit();
   if (!istObjekt(z)) fehler(wo + ": zeiten muss ein Objekt { hinfahrt, rueckfahrt } sein.");
-  return { hinfahrt: eigeneZeitPruefen(z.hinfahrt, wo + ", Hinfahrt", fehler), rueckfahrt: eigeneZeitPruefen(z.rueckfahrt, wo + ", Rückfahrt", fehler) };
+  return { hinfahrt: eigeneZeitPruefen(z.hinfahrt, wo + ", Hinfahrt", fehler), rueckfahrt: eigeneZeitPruefen(z.rueckfahrt, wo + ", Rückfahrt", fehler, 2) };
+}
+// Zwischenziel einer Vorlage (ab Version 17): null oder ein Ort mit der Zuordnung der
+// Wegpunkte { Kennung: "vor" | "nach" | "nicht" }. Ohne Rückfahrt in zwei Teilen wird
+// es nicht verwendet, bleibt aber gespeichert; unbekannte Kennungen (z. B. eines
+// gelöschten Wegpunkts) und fehlende sind kein Fehler.
+function zwischenzielPruefen(z, wo, fehler) {
+  if (z === undefined || z === null) return null;
+  const ort = ortPruefen(z, wo + ", Zwischenziel", fehler), wp = z.wegpunkte ?? {};
+  if (!istObjekt(wp) || Object.values(wp).some(v => !WEGPUNKT_LAGEN.includes(v))) fehler(wo + ", Zwischenziel: wegpunkte muss je Kennung „vor“, „nach“ oder „nicht“ enthalten.");
+  return Object.assign(ort, { wegpunkte: Object.assign({}, wp) });
 }
 // Ein Tagesplan (ab Version 16). Eine verschobene Abfahrt wird nur auf eine Uhrzeit
 // oder null geprüft und eine Vorlage nur auf eine Kennung: Ob die Vorlage (noch) da
@@ -900,11 +977,11 @@ function tagesplanPruefen(p, wo, fehler) {
   const zeiten = p.art === "andere" ? zeitenPruefen(p.zeiten, wo, fehler) : null;
   if (zeiten && FAHRTARTEN.some(art => !zeiten[art])) fehler(wo + ": „andere“ braucht zeiten für Hin- und Rückfahrt.");
   const vs = p.verschoben ?? {};
-  if (!istObjekt(vs) || FAHRTARTEN.some(art => (vs[art] ?? null) !== null && !istUhrzeit(vs[art]))) {
-    fehler(wo + ": verschoben muss ein Objekt { hinfahrt, rueckfahrt } mit Uhrzeiten im Format HH:MM oder null sein.");
+  if (!istObjekt(vs) || ABFAHRTEN.some(art => (vs[art] ?? null) !== null && !istUhrzeit(vs[art]))) {
+    fehler(wo + ": verschoben muss ein Objekt { hinfahrt, rueckfahrt, rueckfahrt2 } mit Uhrzeiten im Format HH:MM oder null sein.");
   }
   return { datum: p.datum, art: p.art, vorlageId: p.art === "vorlage" ? p.vorlageId : null, zeiten,
-    verschoben: { hinfahrt: vs.hinfahrt ?? null, rueckfahrt: vs.rueckfahrt ?? null } };
+    verschoben: Object.fromEntries(ABFAHRTEN.map(art => [art, vs[art] ?? null])) };
 }
 
 // Prüft die Daten vollständig und gibt eine bereinigte Kopie zurück.
@@ -991,7 +1068,8 @@ function pruefen(d) {
     if (!istZahl(v.km)) fehler(wo + " („" + v.name + "“): km muss eine Zahl ≥ 0 sein.");
     // Ab Version 16: Zeiten für Hin- und Rückfahrt, nur mit Merkmal „Arbeitsweg“
     const arbeitsweg = jaNein(v.arbeitsweg, wo + " (arbeitsweg)"), zeiten = zeitenPruefen(v.zeiten, wo + " („" + v.name.trim() + "“)", fehler);
-    return { id: istText(v.id) && v.id ? v.id : neueId(), name: v.name.trim(), km: runden(v.km), arbeitsweg, zeiten: arbeitsweg ? zeiten : zeitenWieArbeit() };
+    return { id: istText(v.id) && v.id ? v.id : neueId(), name: v.name.trim(), km: runden(v.km), arbeitsweg, zeiten: arbeitsweg ? zeiten : zeitenWieArbeit(),
+      zwischenziel: zwischenzielPruefen(v.zwischenziel, wo + " („" + v.name.trim() + "“)", fehler) };
   });
 
   // Einträge

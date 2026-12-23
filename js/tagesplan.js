@@ -13,8 +13,11 @@ function hatEigeneZeiten(v) { return !!v.zeiten && FAHRTARTEN.some(art => v.zeit
 // Eigene Zeit { abfahrt, dauer } im Format der Fahrzeiten aus den Einstellungen:
 // Fahrzeit von der Abfahrt bis Abfahrt + Dauer
 function eigeneFahrzeit(t) { return { von: t.abfahrt, bis: uhrzeitAus(minutenAus(t.abfahrt) + t.dauer), dauer: t.dauer, abfahrtAn: true, abfahrt: t.abfahrt }; }
-// Fahrzeiten aus "zeiten" ({ hinfahrt, rueckfahrt }: Liste mit einem Teil oder null =
-// wie Arbeit) und den Einstellungen. Passen Hin- und Rückfahrt nicht zueinander (z. B.
+// Hat die Rückfahrt in "zeiten" eine Unterbrechung (zwei Teile, ab 6c)?
+function mitUnterbrechung(zeiten) { return !!zeiten && !!zeiten.rueckfahrt && zeiten.rueckfahrt.length === 2; }
+// Fahrzeiten aus "zeiten" ({ hinfahrt, rueckfahrt }: Liste von Teilen oder null =
+// wie Arbeit) und den Einstellungen. Mit Unterbrechung ist "rueckfahrt" Teil 1 und
+// dazu gibt es "rueckfahrt2". Passen Hin- und Rückfahrt nicht zueinander (z. B.
 // nach einer Änderung der Einstellungen), gelten beide wie Arbeit, mit "grund"; die
 // eigenen Zeiten bleiben gespeichert und gelten wieder, sobald sie passen.
 function fahrzeitenAus(zeiten, w = daten.einstellungen.wetter) {
@@ -22,6 +25,7 @@ function fahrzeitenAus(zeiten, w = daten.einstellungen.wetter) {
   const eigen = art => zeiten && zeiten[art] && zeiten[art][0];
   if (!FAHRTARTEN.some(eigen)) return { fahrzeiten: arbeit, grund: null };
   const f = Object.fromEntries(FAHRTARTEN.map(art => [art, eigen(art) ? eigeneFahrzeit(eigen(art)) : w[art]]));
+  if (mitUnterbrechung(zeiten)) f.rueckfahrt2 = eigeneFahrzeit(zeiten.rueckfahrt[1]);
   const grund = minutenAus(f.hinfahrt.bis) > minutenAus(f.rueckfahrt.von)
     ? "Die Hinfahrt (bis " + f.hinfahrt.bis + ") muss vor der Rückfahrt (ab " + f.rueckfahrt.von + ") enden." : null;
   return { fahrzeiten: grund ? arbeit : f, grund };
@@ -56,11 +60,11 @@ function startZeiten(w = daten.einstellungen.wetter) {
 
 // Gespeicherter Plan { datum, art, vorlageId, zeiten, verschoben } oder null (= Arbeit)
 function tagesplanAm(datum) { return daten.tagesplaene.find(p => p.datum === datum) || null; }
-function leererPlan(datum) { return { datum, art: "arbeit", vorlageId: null, zeiten: null, verschoben: { hinfahrt: null, rueckfahrt: null } }; }
+function leererPlan(datum) { return { datum, art: "arbeit", vorlageId: null, zeiten: null, verschoben: Object.fromEntries(ABFAHRTEN.map(art => [art, null])) }; }
 // Plan in die Daten übernehmen (ohne zu speichern). Arbeit ohne verschobene Abfahrt
 // braucht keinen Plan. Andere Tage, auch vergangene, bleiben.
 function tagesplanSetzen(plan) {
-  const noetig = plan.art !== "arbeit" || FAHRTARTEN.some(art => plan.verschoben[art]);
+  const noetig = plan.art !== "arbeit" || ABFAHRTEN.some(art => plan.verschoben[art]);
   daten.tagesplaene = daten.tagesplaene.filter(p => p.datum !== plan.datum).concat(noetig ? [plan] : []).sort((a, b) => a.datum.localeCompare(b.datum));
 }
 // Was der Plan bedeutet: { art, vorlage, name, fahrzeiten, rueckfall, fehlt }.
@@ -106,22 +110,30 @@ function eingetrageneVorlage(e) {
 // gespeichert, ist aber unwirksam ("unwirksam": Grund je Fahrt).
 // Liefert { datum, plan (planWirksam), eingetragen (Vorlage | null), fahrzeiten,
 // verschoben, unwirksam, hinfahrt, rueckfahrt (Zeitfenster), endeMin, ende (ms) }.
+// Mit Unterbrechung (ab 6c, N9) reicht das Zeitfenster der Rückfahrt vom Beginn von
+// Teil 1 bis zum Ende von Teil 2 und enthält "teile" (die beiden Zeitfenster) und
+// "ziel" (Zwischenziel der Vorlage oder null), siehe rueckfahrtAusTeilen.
 // Nicht hierüber laufen: „vorläufig“, „Auch heute fahren“ und die Fahrgeschwindigkeit
 // (immer nach den Einstellungen).
 function fahrtZeitenAm(datum, { w = daten.einstellungen.wetter, eintrag = eintragAm(datum), plan = tagesplanAm(datum) } = {}) {
   const p = planWirksam(plan, w), v = eingetrageneVorlage(eintrag);
   const fahrzeiten = v ? vorlageZeiten(v, w).fahrzeiten : p.fahrzeiten;
-  const gespeichert = plan ? plan.verschoben : { hinfahrt: null, rueckfahrt: null };
+  const gespeichert = plan ? plan.verschoben : {};
   const s = p.rueckfall
-    ? { verschoben: { datum, hinfahrt: null, rueckfahrt: null }, gruende: Object.fromEntries(FAHRTARTEN.map(art => [art, gespeichert[art] ? p.rueckfall : null])) }
+    ? { verschoben: verschiebungenPruefen({}, datum, fahrzeiten).verschoben, gruende: Object.fromEntries(ABFAHRTEN.map(art => [art, gespeichert[art] ? p.rueckfall : null])) }
     : verschiebungenPruefen(gespeichert, datum, fahrzeiten);
   const erg = { datum, plan: p, eingetragen: v, fahrzeiten, verschoben: s.verschoben, unwirksam: s.gruende };
-  FAHRTARTEN.forEach(art => {
+  ABFAHRTEN.filter(art => fahrzeiten[art]).forEach(art => {
     const zf = fahrtZeitfenster(art, datum, fahrzeiten, s.verschoben);
     // „statt …“ nennt die ursprünglich geplante Abfahrt, auch wenn eine andere Vorlage eingetragen ist
-    if (zf.verschoben && v) { const ab = geplanteAbfahrtVon(p.fahrzeiten[art]); if (ab !== zf.abfahrt) zf.geplanteAbfahrt = ab; }
+    if (zf.verschoben && v && p.fahrzeiten[art]) { const ab = geplanteAbfahrtVon(p.fahrzeiten[art]); if (ab !== zf.abfahrt) zf.geplanteAbfahrt = ab; }
     erg[art] = zf;
   });
+  if (erg.rueckfahrt2) {
+    const vorlage = v || p.vorlage; // „Andere“ hat keine Vorlage und kein Zwischenziel
+    erg.rueckfahrt = rueckfahrtAusTeilen([erg.rueckfahrt, erg.rueckfahrt2], vorlage && vorlage.zwischenziel);
+    delete erg.rueckfahrt2;
+  }
   erg.endeMin = Math.max(erg.hinfahrt.bisMin, erg.rueckfahrt.bisMin);
   erg.ende = Math.max(erg.hinfahrt.bisMs, erg.rueckfahrt.bisMs);
   return erg;
@@ -130,7 +142,7 @@ function fahrtZeitenAm(datum, { w = daten.einstellungen.wetter, eintrag = eintra
 // Abfahrt verschoben ist; sonst null (für den Hinweis „Fahrtag ohne Eintrag“)
 function geplantesEndeMin(datum) {
   const z = fahrtZeitenAm(datum);
-  return z.plan.art !== "arbeit" || FAHRTARTEN.some(art => z.verschoben[art]) ? z.endeMin : null;
+  return z.plan.art !== "arbeit" || ABFAHRTEN.some(art => z.verschoben[art]) ? z.endeMin : null;
 }
 
 /* ---------- Verschobene Abfahrt (ein Mechanismus für heute und den nächsten Fahrtag) ---------- */
@@ -155,7 +167,7 @@ function verschiebungUebernehmen(h = heute()) {
   try { a = JSON.parse(roh); } catch (e) { a = null; }
   const gueltig = istObjekt(a) && a.datum === h && FAHRTARTEN.every(k => (a[k] ?? null) === null || istUhrzeit(a[k])) && FAHRTARTEN.some(k => a[k]);
   if (gueltig && !tagesplanAm(h)) {
-    tagesplanSetzen(Object.assign(leererPlan(h), { verschoben: { hinfahrt: a.hinfahrt ?? null, rueckfahrt: a.rueckfahrt ?? null } }));
+    tagesplanSetzen(Object.assign(leererPlan(h), { verschoben: { hinfahrt: a.hinfahrt ?? null, rueckfahrt: a.rueckfahrt ?? null, rueckfahrt2: null } }));
     if (!speichern()) return;
   }
   try { localStorage.removeItem(ABWEICHUNG_SCHLUESSEL); } catch (e) { /* nicht verfügbar */ }
@@ -180,14 +192,19 @@ function tagesplanHtml(z) {
     weitere.map(v => option(v.id, (vorlageZeiten(v).grund ? "⚠️ " : "") + v.name)).join("") + option("andere", "Andere") + '</select></div>' +
     (p.art === "andere" ? planAndereHtml(tagesplanAm(z.datum).zeiten) : "") + '<div class="plan-hinweise">' + hinweise + '</div></div>';
 }
+// Felder bei „Andere“: Abfahrt und Dauer je Fahrt; der Schalter „Rückfahrt mit
+// Unterbrechung“ (ab 6c) trennt die Rückfahrt in zwei Teile (ohne Ort)
 function planAndereHtml(zeiten) {
-  return FAHRTARTEN.map(art => { const t = zeiten[art][0], name = FAHRT_NAME[art], id = "plan-" + art;
+  const geteilt = mitUnterbrechung(zeiten);
+  const fahrt = (art, t) => { const name = abfahrtName(art, geteilt), id = "plan-" + art;
     const feld = (teil, titel, attribute) => '<div><label for="' + id + "-" + teil + '"><span class="unsichtbar">' + name + ': </span>' + titel + '</label>' +
       '<input id="' + id + "-" + teil + '" ' + attribute + ' data-change="plan-zeit" data-art="' + art + '" aria-describedby="' + id + '-fehler"></div>';
     return '<div class="plan-fahrt"><div class="plan-name" aria-hidden="true">' + name + '</div>' +
       feld("abfahrt", "Abfahrt", 'type="time" value="' + t.abfahrt + '"') +
       feld("dauer", "Dauer (min)", 'type="text" inputmode="numeric" autocomplete="off" value="' + t.dauer + '"') + '</div>' +
-      '<div class="feldhinweis warn" id="' + id + '-fehler" aria-live="polite"></div>'; }).join("");
+      '<div class="feldhinweis warn" id="' + id + '-fehler" aria-live="polite"></div>'; };
+  const schalter = '<label class="haken plan-schalter"><input type="checkbox" id="plan-unterbrechung" data-change="plan-unterbrechung"' + (geteilt ? " checked" : "") + '><span>Rückfahrt mit Unterbrechung</span></label>';
+  return fahrt("hinfahrt", zeiten.hinfahrt[0]) + fahrt("rueckfahrt", zeiten.rueckfahrt[0]) + (geteilt ? fahrt("rueckfahrt2", zeiten.rueckfahrt[1]) : "") + schalter;
 }
 function planHinweiseHtml(z) {
   const p = z.plan, zeile = (text, wert, vorlesen) => '<div class="plan-hinweis status-orange">⚠️ ' + esc(text) +
@@ -198,8 +215,9 @@ function planHinweiseHtml(z) {
     teile.push(p.fehlt ? zeile(p.rueckfall + " Es gilt „" + p.name + "“.", "plan", "geplante Vorlage")
       : zeile((p.art === "andere" ? "" : "„" + p.name + "“ gilt zurzeit nicht: ") + p.rueckfall + " Es gelten die Zeiten von „" + arbeitName() + "“.", null));
   }
-  FAHRTARTEN.filter(art => z.unwirksam[art]).forEach(art => teile.push(zeile("Verschobene Abfahrt der " + FAHRT_NAME[art] + " (" +
-    tagesplanAm(z.datum).verschoben[art] + ") gilt nicht" + (p.rueckfall && !z.eingetragen ? "." : ": " + z.unwirksam[art]), art, "verschobene Abfahrt der " + FAHRT_NAME[art])));
+  ABFAHRTEN.filter(art => z.unwirksam[art]).forEach(art => { const name = abfahrtName(art, !!z.rueckfahrt.teile);
+    teile.push(zeile("Verschobene Abfahrt der " + name + " (" + tagesplanAm(z.datum).verschoben[art] + ") gilt nicht" +
+      (p.rueckfall && !z.eingetragen ? "." : ": " + z.unwirksam[art]), art, "verschobene Abfahrt der " + name)); });
   return teile.join("");
 }
 
@@ -213,10 +231,10 @@ function planWaehlen(wert, datum, jetzt = Date.now()) {
   const alt = tagesplanAm(datum), plan = leererPlan(datum);
   if (wert === "andere") Object.assign(plan, { art: "andere", zeiten: startZeiten() });
   else if (v && !istArbeit(v)) Object.assign(plan, { art: "vorlage", vorlageId: v.id });
-  const weg = alt ? FAHRTARTEN.filter(art => alt.verschoben[art]) : [];
+  const weg = alt ? ABFAHRTEN.filter(art => alt.verschoben[art]) : [], geteilt = !!fahrtZeitenAm(datum).rueckfahrt.teile;
   const name = plan.art === "andere" ? "Andere" : v ? v.name : arbeitName();
   mitRueckgaengig(() => tagesplanSetzen(plan), "Geplant für " + planTag(datum, h) + ": " + name +
-    (weg.length ? ". Verschobene Abfahrt (" + weg.map(art => FAHRT_NAME[art]).join(", ") + ") zurückgesetzt" : ""));
+    (weg.length ? ". Verschobene Abfahrt (" + weg.map(art => abfahrtName(art, geteilt)).join(", ") + ") zurückgesetzt" : ""));
 }
 // „zurücksetzen“ am Hinweis, dass die geplante Vorlage fehlt: wieder Arbeit planen
 function planZuruecksetzen(datum) {
@@ -229,28 +247,57 @@ function planZuruecksetzen(datum) {
 function planZeitGeaendert(el) {
   const block = document.getElementById("tagesplan"), datum = block.dataset.datum, plan = tagesplanAm(datum);
   if (!plan || plan.art !== "andere" || eintragAm(datum)) { zeichnen(); return; }
-  const fehler = {}, neu = {};
-  FAHRTARTEN.forEach(art => {
+  const fehler = {}, neu = {}, geteilt = mitUnterbrechung(plan.zeiten), arten = geteilt ? ABFAHRTEN : FAHRTARTEN;
+  // Gespeicherte bzw. gelesene Zeit je Abfahrt; "rueckfahrt2" ist der zweite Teil der Rückfahrt
+  const gespeichert = art => art === "rueckfahrt2" ? plan.zeiten.rueckfahrt[1] : plan.zeiten[art][0];
+  arten.forEach(art => {
     const r = eigeneZeitLesen(wert("plan-" + art + "-abfahrt"), wert("plan-" + art + "-dauer"));
     fehler[art] = r.fehler;
-    neu[art] = [r.zeit || plan.zeiten[art][0]];
+    neu[art] = r.zeit || gespeichert(art);
   });
-  const konflikt = fahrzeitenAus(neu).grund;
+  const zeiten = { hinfahrt: [neu.hinfahrt], rueckfahrt: geteilt ? [neu.rueckfahrt, neu.rueckfahrt2] : [neu.rueckfahrt] };
+  const konflikt = (geteilt ? teileKonflikt(zeiten.rueckfahrt) : null) || fahrzeitenAus(zeiten).grund;
   if (konflikt && !fehler[el.dataset.art]) fehler[el.dataset.art] = konflikt;
-  FAHRTARTEN.forEach(art => {
-    document.getElementById("plan-" + art + "-fehler").textContent = fehler[art] ? fehler[art] + " Bis dahin gilt " + plan.zeiten[art][0].abfahrt + ", " + plan.zeiten[art][0].dauer + " min." : "";
+  arten.forEach(art => {
+    const t = gespeichert(art);
+    document.getElementById("plan-" + art + "-fehler").textContent = fehler[art] ? fehler[art] + " Bis dahin gilt " + t.abfahrt + ", " + t.dauer + " min." : "";
     ["abfahrt", "dauer"].forEach(teil => document.getElementById("plan-" + art + "-" + teil).setAttribute("aria-invalid", String(!!fehler[art])));
   });
-  if (konflikt || gleicherInhalt(neu, plan.zeiten)) return;
-  const weg = FAHRTARTEN.filter(art => plan.verschoben[art] && neu[art][0].abfahrt !== plan.zeiten[art][0].abfahrt);
+  if (konflikt || gleicherInhalt(zeiten, plan.zeiten)) return;
+  const weg = arten.filter(art => plan.verschoben[art] && neu[art].abfahrt !== gespeichert(art).abfahrt);
   const verschoben = Object.assign({}, plan.verschoben, Object.fromEntries(weg.map(art => [art, null])));
-  const setzen = () => tagesplanSetzen(Object.assign({}, plan, { zeiten: neu, verschoben }));
-  if (weg.length) mitRueckgaengig(setzen, "Verschobene Abfahrt der " + weg.map(art => FAHRT_NAME[art]).join(" und ") + " zurückgesetzt");
+  const setzen = () => tagesplanSetzen(Object.assign({}, plan, { zeiten, verschoben }));
+  if (weg.length) mitRueckgaengig(setzen, "Verschobene Abfahrt der " + weg.map(art => abfahrtName(art, geteilt)).join(" und ") + " zurückgesetzt");
   else { setzen(); if (speichern()) zeichnen(); }
+}
+// Zweiter Teil der Rückfahrt als Vorschlag: eine Stunde nach dem Ende von "t1" mit
+// derselben Dauer, falls nötig kürzer bzw. früher; null, wenn vor Mitternacht kein Platz ist
+function zweiterTeil(t1) {
+  const ende = minutenAus(t1.abfahrt) + t1.dauer;
+  if (ende + FAHRTDAUER_MIN > TAG_ENDE_MIN) return null;
+  const ab = Math.max(ende, Math.min(ende + 60, TAG_ENDE_MIN - t1.dauer));
+  return { abfahrt: uhrzeitAus(ab), dauer: Math.min(t1.dauer, TAG_ENDE_MIN - ab) };
+}
+// Schalter „Rückfahrt mit Unterbrechung“ bei „Andere“ (ab 6c): an = zweiter Teil als
+// Vorschlag dazu, aus = nur Teil 1 bleibt (mit „Rückgängig“)
+function planUnterbrechungSchalten(an) {
+  // Ein Feld, das noch den Fokus hat, erst übernehmen
+  if (document.activeElement && document.activeElement.dataset.change === "plan-zeit") document.activeElement.blur();
+  const block = document.getElementById("tagesplan"), datum = block.dataset.datum, plan = tagesplanAm(datum);
+  // Die Felder werden neu gezeichnet (siehe planFelderBehalten), auch wenn eins ungültig war
+  block.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
+  if (!plan || plan.art !== "andere" || eintragAm(datum) || mitUnterbrechung(plan.zeiten) === an) { zeichnen(); return; }
+  const t1 = plan.zeiten.rueckfahrt[0], t2 = an ? zweiterTeil(t1) : null;
+  if (an && !t2) { zeichnen(); meldung("Nach der Rückfahrt ist vor Mitternacht kein Platz für einen zweiten Teil", { dauer: 5000 }); return; }
+  const neu = Object.assign({}, plan, { zeiten: Object.assign({}, plan.zeiten, { rueckfahrt: an ? [t1, t2] : [t1] }), verschoben: Object.assign({}, plan.verschoben, { rueckfahrt2: null }) });
+  if (an) { tagesplanSetzen(neu); if (speichern()) zeichnen(); }
+  else mitRueckgaengig(() => tagesplanSetzen(neu), "Unterbrechung entfernt, die Rückfahrt ist wieder ein Teil");
+  const schalter = document.getElementById("plan-unterbrechung");
+  if (schalter) schalter.focus({ preventScroll: true });
 }
 // Sind die Felder bei „Andere“ gerade in Benutzung (Cursor bzw. Uhrzeit-Auswahl des
 // iPhones offen) oder steht dort ein ungültiger Wert? Dann bleiben sie beim Neuzeichnen.
 function planFelderBehalten() {
   const block = document.getElementById("tagesplan"), aktiv = document.activeElement;
-  return !!block && ((!!aktiv && aktiv.tagName === "INPUT" && block.contains(aktiv)) || !!block.querySelector('[aria-invalid="true"]')) ? block : null;
+  return !!block && ((!!aktiv && aktiv.tagName === "INPUT" && aktiv.type !== "checkbox" && block.contains(aktiv)) || !!block.querySelector('[aria-invalid="true"]')) ? block : null;
 }
